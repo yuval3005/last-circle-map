@@ -9,8 +9,14 @@
   "SpawnProtectionSeconds": 20.0,
   "PhaseUpdateSeconds": 10.0,
   "FireRingEnabled": true,
-  "FireRingSpacingMetres": 40.0,
-  "FireRingMaxPoints": 220,
+  "FireRingSpacingMetres": 12.0,
+  "FireRingMaxPoints": 400,
   "FireRingIntervalSeconds": 5.0,
-  "FireRingEffect": "assets/bundled/prefabs/fx/fire/fire_v2.prefab"
+  "FireRingEffect": "assets/bundled/prefabs/fx/fire/fire_v2.prefab",
+  "FireRingScale": 8.0,
+  "PvpToastEnabled": true,
+  "PvpVignetteEnabled": true,
+  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/5e7163c206115e4f549f3d4eca8ef76f2fd93280/ui/pvp-vignette.png",
+  "ZoneSphereEnabled": false,
+  "ZoneSpherePrefab": "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab"
 }

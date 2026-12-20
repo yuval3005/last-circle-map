@@ -26,8 +26,12 @@ namespace Oxide.Plugins
         private HudPreferences _hudPreferences;
         private MapMarkerGenericRadius _zoneMarker;
         private Timer _fireRingTimer;
+        private Timer _zoneStateTimer;
+        private SphereEntity _zoneSphere;
+        private readonly Dictionary<ulong, bool> _pvpState = new Dictionary<ulong, bool>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
+        private const string VignetteName = "LastCircle.Vignette";
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -52,10 +56,16 @@ namespace Oxide.Plugins
             public float SpawnProtectionSeconds = 20f;
             public float PhaseUpdateSeconds = 10f;
             public bool FireRingEnabled = true;
-            public float FireRingSpacingMetres = 40f;
-            public int FireRingMaxPoints = 220;
+            public float FireRingSpacingMetres = 12f;
+            public int FireRingMaxPoints = 400;
             public float FireRingIntervalSeconds = 5f;
             public string FireRingEffect = "assets/bundled/prefabs/fx/fire/fire_v2.prefab";
+            public float FireRingScale = 8f;
+            public bool PvpToastEnabled = true;
+            public bool PvpVignetteEnabled = true;
+            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/5e7163c206115e4f549f3d4eca8ef76f2fd93280/ui/pvp-vignette.png";
+            public bool ZoneSphereEnabled = false;
+            public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
 
         private class MatchData
@@ -108,8 +118,11 @@ namespace Oxide.Plugins
             if (_config.FireRingEnabled)
             {
                 _fireRingTimer = timer.Every(Mathf.Max(1f, _config.FireRingIntervalSeconds), UpdateFireRing);
-                Puts($"PvP fire ring enabled: {_config.FireRingSpacingMetres:0} m spacing, up to {_config.FireRingMaxPoints} points every {_config.FireRingIntervalSeconds:0.#} s.");
+                Puts($"PvP fire ring enabled: {_config.FireRingSpacingMetres:0} m spacing, up to {_config.FireRingMaxPoints} points every {_config.FireRingIntervalSeconds:0.#} s, scale {_config.FireRingScale:0.#}.");
             }
+            _zoneStateTimer = timer.Every(1f, UpdatePvpState);
+            if (_config.ZoneSphereEnabled)
+                Puts("PvP zone sphere enabled.");
             UpdatePhase();
             RefreshTeams();
             foreach (var player in BasePlayer.activePlayerList)
@@ -122,10 +135,18 @@ namespace Oxide.Plugins
                 _phaseTimer.Destroy();
             if (_fireRingTimer != null)
                 _fireRingTimer.Destroy();
+            if (_zoneStateTimer != null)
+                _zoneStateTimer.Destroy();
+            if (_zoneSphere != null && !_zoneSphere.IsDestroyed)
+                _zoneSphere.Kill();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
                 _zoneMarker.Kill();
+            _pvpState.Clear();
             foreach (var player in BasePlayer.activePlayerList)
+            {
                 CuiHelper.DestroyUi(player, HudName);
+                CuiHelper.DestroyUi(player, VignetteName);
+            }
         }
 
         private void ValidateConfig()
@@ -154,8 +175,12 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("Spawn protection cannot be negative and phase update interval must be positive.");
             if (_config.FireRingEnabled &&
                 (_config.FireRingSpacingMetres <= 0f || _config.FireRingMaxPoints < 8 || _config.FireRingIntervalSeconds <= 0f ||
-                 string.IsNullOrWhiteSpace(_config.FireRingEffect)))
-                throw new InvalidOperationException("Fire ring spacing and interval must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
+                 string.IsNullOrWhiteSpace(_config.FireRingEffect) || _config.FireRingScale <= 0f))
+                throw new InvalidOperationException("Fire ring spacing, interval and scale must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
+            if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
+                throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
+            if (_config.ZoneSphereEnabled && string.IsNullOrWhiteSpace(_config.ZoneSpherePrefab))
+                throw new InvalidOperationException("ZoneSphereEnabled requires a ZoneSpherePrefab prefab path.");
         }
 
         private void SaveMatchData()
@@ -233,6 +258,7 @@ namespace Oxide.Plugins
         {
             var phase = GetPhase();
             UpdateMarker(phase);
+            UpdateZoneSphere(phase);
             foreach (var player in BasePlayer.activePlayerList)
                 ShowHud(player, phase);
             if (phase.Day != _announcedDay || phase.IsNight != _announcedNight)
@@ -386,8 +412,83 @@ namespace Oxide.Plugins
                 if (terrainHeight <= TerrainMeta.WaterMap.GetHeight(point) + 0.5f)
                     continue;
                 point.y = terrainHeight + 0.2f;
-                Effect.server.Run(_config.FireRingEffect, point, Vector3.up);
+                var effect = new Effect();
+                effect.Init(Effect.Type.Generic, point, Vector3.up);
+                effect.pooledString = _config.FireRingEffect;
+                effect.scale = _config.FireRingScale;
+                EffectNetwork.Send(effect);
             }
+        }
+
+        private void UpdateZoneSphere(Phase phase)
+        {
+            if (!_config.ZoneSphereEnabled)
+                return;
+            if (_zoneSphere == null || _zoneSphere.IsDestroyed)
+            {
+                var entity = GameManager.server.CreateEntity(_config.ZoneSpherePrefab, Vector3.zero);
+                _zoneSphere = entity as SphereEntity;
+                if (_zoneSphere == null)
+                {
+                    if (entity != null)
+                        entity.Kill();
+                    PrintError("Could not create the PvP zone sphere.");
+                    return;
+                }
+                _zoneSphere.enableSaving = false;
+                _zoneSphere.Spawn();
+            }
+            _zoneSphere.LerpRadiusTo(phase.Radius, 4f);
+            _zoneSphere.SendNetworkUpdate();
+        }
+
+        private void UpdatePvpState()
+        {
+            var radius = GetPhase().Radius;
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || player.IsNpc || !player.IsConnected)
+                    continue;
+                var inside = IsInside(player.transform.position, radius);
+                bool previous;
+                if (!_pvpState.TryGetValue(player.userID, out previous))
+                {
+                    _pvpState[player.userID] = inside;
+                    SetVignette(player, inside);
+                    continue;
+                }
+                if (previous == inside)
+                    continue;
+                _pvpState[player.userID] = inside;
+                SetVignette(player, inside);
+                if (_config.PvpToastEnabled)
+                    SendPvpToast(player, inside);
+            }
+        }
+
+        private void SendPvpToast(BasePlayer player, bool inside)
+        {
+            var message = inside ? "You entered the PvP zone - PvP is active!" : "You left the PvP zone - you are safe.";
+            player.SendConsoleCommand("gametip.showtoast " + (inside ? 1 : 0) + " \"" + message + "\"");
+        }
+
+        private void SetVignette(BasePlayer player, bool show)
+        {
+            CuiHelper.DestroyUi(player, VignetteName);
+            if (!show || !_config.PvpVignetteEnabled || string.IsNullOrEmpty(_config.PvpVignetteUrl))
+                return;
+            var ui = new CuiElementContainer();
+            ui.Add(new CuiElement
+            {
+                Name = VignetteName,
+                Parent = "Overlay",
+                Components =
+                {
+                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 1" },
+                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
+                }
+            });
+            CuiHelper.AddUi(player, ui);
         }
 
         private void ShowHud(BasePlayer player, Phase phase)
