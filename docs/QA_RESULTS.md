@@ -113,7 +113,7 @@ I1–I6: **NOT RUN**.
 | --- | --- | --- | --- | --- |
 | J1 | `c.reload LastCircle` clean | PASS | Multiple reloads: `Unloaded`/`Loaded plugin LastCircle … [611ms]`, `PvP fire ring enabled`, `Dynamic PvP loot…` | Game kept running across reloads |
 | J2 | `lastcircle.test skip` walks phases | PASS | `Skipped to: Day 1 night, Growing, radius 840m, next phase in 1799s` 07:47:49 | 07-phase-night.jpg |
-| J3 | Non-admin test command rejected | NOT RUN | — | — |
+| J3 | Non-admin test command rejected | PASS | — | Client F1 console `lastcircle.test state` → `21:10:58 Use the Rust server console for Last Circle admin commands.` (screenshot) |
 | J4 | 15 min client connected, no errors | PASS | No `ERRO` from 07:37 to 07:52 UTC | Client connected continuously, playable 07:37–07:52 |
 | J5 | `/lastcircle debug` from admin chat writes dump | PASS | `=== LastCircle debug dump 2026-12-20T05:51:29…` after chat command | Chat command accepted (admin) |
 | J6 | `lastcircle.test state` alias dumps | PASS | `State dumped to the server log.` 20:57:29 (full dump lines in log) | — |
