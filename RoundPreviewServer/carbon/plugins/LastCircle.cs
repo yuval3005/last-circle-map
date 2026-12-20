@@ -66,6 +66,7 @@ namespace Oxide.Plugins
             public bool PvpSoundEnabled = true;
             public string PvpSoundEffect = "assets/bundled/prefabs/fx/invite_notice.prefab";
             public float PvpGraceSeconds = 10f;
+            public float PvpGraceRearmSeconds = 300f;
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
@@ -78,6 +79,7 @@ namespace Oxide.Plugins
             public bool Inside;
             public bool Active;
             public DateTime GraceUntil;
+            public DateTime OutsideSince;
             public int LastCountdownSec = -1;
         }
 
@@ -199,6 +201,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpGraceSeconds < 0f)
                 throw new InvalidOperationException("PvpGraceSeconds cannot be negative.");
+            if (_config.PvpGraceRearmSeconds < 0f)
+                throw new InvalidOperationException("PvpGraceRearmSeconds cannot be negative.");
             if (_config.ZoneSphereEnabled && string.IsNullOrWhiteSpace(_config.ZoneSpherePrefab))
                 throw new InvalidOperationException("ZoneSphereEnabled requires a ZoneSpherePrefab prefab path.");
         }
@@ -481,7 +485,7 @@ namespace Oxide.Plugins
                 PvpState state;
                 if (!_pvpState.TryGetValue(player.userID, out state))
                 {
-                    state = new PvpState { Inside = inside, Active = inside };
+                    state = new PvpState { Inside = inside, Active = inside, OutsideSince = DateTime.MinValue };
                     _pvpState[player.userID] = state;
                     SetVignette(player, inside ? 1f : 0f);
                     continue;
@@ -491,7 +495,9 @@ namespace Oxide.Plugins
                     state.Inside = inside;
                     if (inside)
                     {
-                        if (_config.PvpGraceSeconds > 0f)
+                        var outsideFor = (now - state.OutsideSince).TotalSeconds;
+                        var canGrace = _config.PvpGraceSeconds > 0f && outsideFor >= _config.PvpGraceRearmSeconds;
+                        if (canGrace)
                         {
                             state.Active = false;
                             state.GraceUntil = now.AddSeconds(_config.PvpGraceSeconds);
@@ -512,6 +518,7 @@ namespace Oxide.Plugins
                     {
                         state.Active = false;
                         state.GraceUntil = DateTime.MinValue;
+                        state.OutsideSince = now;
                         SetVignette(player, 0f);
                         SendToast(player, 0, "You left the PvP zone - you are safe.");
                         if (_config.PvpSoundEnabled)
@@ -631,7 +638,7 @@ namespace Oxide.Plugins
             if (_pvpState.TryGetValue(player.userID, out pvpState) && pvpState.Inside && !pvpState.Active)
             {
                 var graceLeft = Math.Max(0.0, (pvpState.GraceUntil - DateTime.UtcNow).TotalSeconds);
-                location = $"<color=#ffbd59>PVP STARTS IN {Mathf.CeilToInt((float)graceLeft)}s</color>";
+                location = $"<color=#ffbd59>GRACE - PVP IN {Mathf.CeilToInt((float)graceLeft)}s</color>";
             }
             else
             {
