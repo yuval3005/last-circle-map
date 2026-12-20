@@ -58,8 +58,8 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | PASS | Dump 21:07:36 `next phase in 17s`; `banner shown to Snipe: THE CIRCLE IS ABOUT TO GROW` 21:07:27; then boundary → `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 21:07:57 (clock set to 40 s before the boundary via `carbon/data/LastCircle.json`) | Chat line same text (client) |
 | D4 | First entry: `<NAME> IS THE FIRST TO ENTER THE PVP ZONE` | PASS | `banner shown to Snipe: Snipe IS THE FIRST TO ENTER THE PVP ZONE` 07:46:21 | Chat line visible in 02-grace.jpg |
 | D5 | First blood | PASS | `lastcircle.test simkill Snipe 1` → `banner shown to Snipe: FIRST BLOOD — Snipe killed QA-Victim` 21:09:33; `zone kill killer=Snipe victim=QA-Victim streak=1 multi=1` | (banner is CUI; same path as earlier verified banners) |
-| D6 | 5/10 kill streak banners | PASS | `simkill Snipe 4` → `banner shown to Snipe: 5-KILL STREAK — Snipe` 21:09:34 (streak=5); 10 not reached in this run | — |
-| D7 | Multi-kill personal ≤3 / server-wide 4+ | PASS | `simkill` sequence → `DOUBLE KILL!` (multi=2), `TRIPLE KILL!` (3), `MULTI KILL!` (4), `MEGA KILL!` (5) 21:09:34; code: multi 2–3 `AnnounceTo` (killer only), ≥4 `Announce` (server-wide) | — |
+| D6 | 5/10 kill streak banners | PASS | `simkill Snipe 4` → `5-KILL STREAK — Snipe` 21:09:34 (streak 5); `simkill Snipe 8` → `10-KILL STREAK — Snipe` 21:09:58 (streak 10) | — |
+| D7 | Multi-kill personal ≤3 / server-wide 4+ | PASS | `simkill` → `DOUBLE KILL!` (2), `TRIPLE KILL!` (3), `MULTI KILL!` (4), `MEGA KILL!` (5), `ULTRA KILL!` (6), `MONSTER KILL!` (7), `LUDICROUS KILL!` (8) 21:09:34–21:09:58; code: 2–3 `AnnounceTo` (killer only), ≥4 `Announce` (server-wide); HOLY SHIT (9+) not reached | — |
 | D8 | Supply drop banner + chat | PASS | `banner shown to Snipe: SUPPLY DROP — -501, -373` 07:48:57; `Airdrop triggered.` | 08-supply-drop-chat.jpg: chat `SUPPLY DROP — -501, -373` |
 | D9 | Team eliminated | NOT RUN | — | — |
 | D10 | Tower door destroyed | NOT RUN | — | — |
