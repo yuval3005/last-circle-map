@@ -27,12 +27,15 @@ namespace Oxide.Plugins
         private MapMarkerGenericRadius _zoneMarker;
         private Timer _fireRingTimer;
         private Timer _zoneStateTimer;
+        private Timer _hudTimer;
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
         private const int VignetteBandCount = 24;
+        private bool _vignetteJsonLogged;
+        private bool _hudJsonLogged;
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -77,6 +80,7 @@ namespace Oxide.Plugins
             public bool Inside;
             public bool Active;
             public DateTime GraceUntil;
+            public int LastCountdownSec = -1;
         }
 
         private class MatchData
@@ -131,7 +135,8 @@ namespace Oxide.Plugins
                 _fireRingTimer = timer.Every(Mathf.Max(1f, _config.FireRingIntervalSeconds), UpdateFireRing);
                 Puts($"PvP fire ring enabled: {_config.FireRingSpacingMetres:0} m spacing, up to {_config.FireRingMaxPoints} points every {_config.FireRingIntervalSeconds:0.#} s, scale {_config.FireRingScale:0.#}.");
             }
-            _zoneStateTimer = timer.Every(1f, UpdatePvpState);
+            _zoneStateTimer = timer.Every(0.25f, UpdatePvpState);
+            _hudTimer = timer.Every(1f, RefreshHud);
             if (_config.ZoneSphereEnabled)
                 Puts("PvP zone sphere enabled.");
             UpdatePhase();
@@ -148,6 +153,8 @@ namespace Oxide.Plugins
                 _fireRingTimer.Destroy();
             if (_zoneStateTimer != null)
                 _zoneStateTimer.Destroy();
+            if (_hudTimer != null)
+                _hudTimer.Destroy();
             if (_zoneSphere != null && !_zoneSphere.IsDestroyed)
                 _zoneSphere.Kill();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
@@ -266,6 +273,13 @@ namespace Oxide.Plugins
             }
             RefreshTeams();
             UpdatePhase();
+        }
+
+        private void RefreshHud()
+        {
+            var phase = GetPhase();
+            foreach (var player in BasePlayer.activePlayerList)
+                ShowHud(player, phase);
         }
 
         private void UpdatePhase()
@@ -482,7 +496,8 @@ namespace Oxide.Plugins
                         {
                             state.Active = false;
                             state.GraceUntil = now.AddSeconds(_config.PvpGraceSeconds);
-                            SendToast(player, 1, "Entering the PvP zone - PvP starts in " + Mathf.CeilToInt(_config.PvpGraceSeconds) + "s");
+                            state.LastCountdownSec = Mathf.CeilToInt(_config.PvpGraceSeconds);
+                            SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
                             SetVignette(player, 0f);
                         }
                         else
@@ -520,7 +535,12 @@ namespace Oxide.Plugins
                     {
                         var progress = 1f - (float)(remaining / _config.PvpGraceSeconds);
                         SetVignette(player, Mathf.Clamp01(progress));
-                        SendToast(player, 1, "PvP starts in " + Mathf.CeilToInt((float)remaining) + "s");
+                        var sec = Mathf.Max(1, Mathf.CeilToInt((float)remaining));
+                        if (sec != state.LastCountdownSec)
+                        {
+                            state.LastCountdownSec = sec;
+                            SendToast(player, 1, "PvP starts in " + sec + "s");
+                        }
                     }
                 }
             }
@@ -564,8 +584,8 @@ namespace Oxide.Plugins
             var opacity = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength);
             var ui = new CuiElementContainer();
             // Stepped red edge bands drawn with pure CUI panels (no image download -> no flash).
-            var thickness = new[] { 0.02f, 0.04f, 0.07f, 0.10f, 0.14f, 0.18f };
-            var alphas = new[] { 0.11f, 0.08f, 0.055f, 0.04f, 0.03f, 0.02f };
+            var thickness = new[] { 0.10f, 0.18f, 0.28f, 0.40f, 0.52f, 0.65f };
+            var alphas = new[] { 0.06f, 0.045f, 0.035f, 0.025f, 0.018f, 0.012f };
             var index = 0;
             for (var i = 0; i < thickness.Length; i++)
             {
@@ -580,6 +600,11 @@ namespace Oxide.Plugins
             }
             if (!CuiHelper.AddUi(player, ui))
                 Puts($"[LastCircle] vignette AddUi returned false for {player.displayName}.");
+            else if (!_vignetteJsonLogged)
+            {
+                _vignetteJsonLogged = true;
+                Puts("[LastCircle] vignette json: " + ui.ToJson());
+            }
         }
 
         private void AddVignetteBand(CuiElementContainer ui, int index, string anchorMin, string anchorMax, string color)
@@ -624,6 +649,11 @@ namespace Oxide.Plugins
                 RectTransform = { AnchorMin = "0.04 0.04", AnchorMax = "0.98 0.96" }
             }, HudName);
             CuiHelper.AddUi(player, ui);
+            if (!_hudJsonLogged)
+            {
+                _hudJsonLogged = true;
+                Puts("[LastCircle] hud json: " + ui.ToJson());
+            }
         }
 
         private void OnPlayerConnected(BasePlayer player)
@@ -826,6 +856,29 @@ namespace Oxide.Plugins
                     CuiHelper.DestroyUi(player, HudName);
                     player.ChatMessage("Last Circle HUD hidden. Use /lastcircle hud to show it.");
                 }
+                return;
+            }
+
+            if (args != null && args.Length > 0 && args[0].StartsWith("vtest", StringComparison.OrdinalIgnoreCase))
+            {
+                var variant = args[0].Substring(5);
+                CuiHelper.DestroyUi(player, "LastCircle.VigTest");
+                var testUi = new CuiElementContainer();
+                var parent = variant == "2" ? "Overlay" : "Hud";
+                var anchorMin = "0 0";
+                var anchorMax = "1 1";
+                if (variant == "3") anchorMin = "0 0.98";
+                else if (variant == "4") anchorMin = "0 0.9";
+                else if (variant == "5") anchorMax = "0.1 1";
+                else if (variant == "6") { anchorMin = "0 0.9"; anchorMax = "1 0.99"; }
+                var panel = new CuiPanel
+                {
+                    Image = { Color = "0.86 0.07 0.04 0.35" },
+                    RectTransform = { AnchorMin = anchorMin, AnchorMax = anchorMax }
+                };
+                testUi.Add(panel, parent, "LastCircle.VigTest");
+                var testOk = CuiHelper.AddUi(player, testUi);
+                player.ChatMessage($"vtest{variant} parent={parent} ok={testOk}");
                 return;
             }
 
