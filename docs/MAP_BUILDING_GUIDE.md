@@ -183,10 +183,10 @@ Client side (screenshots — never text-only):
 ## 7. Known-bugs ledger (as of 2026-12-20)
 
 Open — must be fixed before the map can be called bug-free:
-- **Anchors rework** — new small anchors are baked in (gas_station_1, satellite_dish, sphere_tank,
-  mining_quarry_a, radtown_1, water_well_a) with measured Y offsets from the native placement dy
-  (`lastcircle.monumentbounds`), but the in-client screenshot pass of the six anchors is still
-  pending (server boot validation must pass first).
+- **Anchors rework** — new small anchors are baked in and pass server boot (48/48 crates, 402 tower
+  pieces, 0 errors): gas_station_1, satellite_dish, sphere_tank, mining_quarry_a, radtown_1,
+  water_well_a with measured Y offsets (`lastcircle.monumentbounds`). Open: in-client screenshot /
+  walk of the six anchors (base flush with ground) still pending.
 - **Stair landing lip at floors 6→7 and 11→12** — geometry suggests a 0.2–0.3 m lip; not walked yet.
 - **Dynamic loot / airdrop use terrain height only** — no walkable raycast; a crate can land inside
   a rock/building prefab.

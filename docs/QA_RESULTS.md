@@ -184,3 +184,31 @@ New debug: `lastcircle.towerblocks` dumps all 42 blocks (prefab, pos, yaw, grade
 includes bounds size/center.
 Note: top storey uses wall.window on all 4 sides (8 window openings) by design — that is why the top floor
 reads as "open" even when enclosed; side walls of levels 0-1 are solid wall blocks.
+
+
+## Anchor rework — small monuments (00:20, 2026-12-21)
+
+Swapped the six sector anchors from the big scene monuments to small single-family prefabs with
+measured Y offsets. New debug: `lastcircle.prefabbounds <id|path>` (prefab lookup), `lastcircle.monumentbounds <substring>`
+(native MonumentInfo world instances: pos, terrain height, dy), `lastcircle.ringscan <cx> <cz> <r0> <r1>`
+(walkability ring scan).
+
+Measured native placement dy (= YOffset for our placement):
+- gas_station_1 -3.00 (3 instances); satellite_dish -0.01; sphere_tank -0.71; mining_quarry_a 0.00;
+- radtown_1 -0.21; mining_quarry_b/c 0.00; desert_military_base_a -0.01; water_well_a not in world (removed as filler) -> 0.
+
+New anchors: k0 gas_station_1 (r 95), k1 satellite_dish (89), k2 sphere_tank (83),
+k3 mining_quarry_a (89), k4 radtown_1 (93), k5 water_well_a (75); 4 crates each (24 total).
+
+Issues found and fixed on the way:
+- crate y went negative for sphere_tank (building.YOffset -0.71 + local y 0) -> `Native town crate 8 has
+  an invalid position` -> arena init threw, no tower. Fixed: loot point local y offsets cancel the
+  building YOffset (sphere_tank 0.71, radtown_1 0.21, satellite_dish 0.01).
+- mining_quarry_a crate at ring r 19 hit `rock_quarry_a` slope (ny=0.84) -> `Arena crate 26 has no
+  walkable surface`, 47/48 crates. `lastcircle.ringscan -77.09 -44.5 10 30` showed walkable ground
+  only at r 29-30 around the quarry -> replaced quarry loot points with an explicit ring at r 29-30
+  (local coords in `WarzoneV4Layout.BuildingLootPoints` case 2148214341).
+
+Final boot (00:20): 0 ERRO lines, `Round-map arena loot checked: 48 crate positions.`,
+`Centre tower built: 402 pieces.`, 3 doors 3000/3000 locked. Still pending: in-client screenshot /
+walk of the six new anchors (meshes on ground) before closing the anchor item.
