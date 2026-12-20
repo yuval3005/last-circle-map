@@ -24,12 +24,12 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     // (lastcircle.monumentbounds): prefab pivot is not at the base for every monument.
     private static readonly (uint Id, float Clearance, float YOffset)[] AnchorTypes =
     {
-        (973576591u, 30f, -3.00f),  // gas_station_1 (slabs sit 3 m above pivot)
-        (182769745u, 24f, -0.01f),  // satellite_dish
-        (3903103539u, 18f, -0.71f), // sphere_tank
-        (2148214341u, 24f, 0f),     // mining_quarry_a
-        (400079324u, 28f, -0.21f),  // radtown_1
-        (3653679896u, 10f, 0f)      // water_well_a
+        (3180631340u, 50f, 0f),     // apartment_complex_b_large — living quarters
+        (3965959566u, 35f, -0.01f), // desert_military_base_a — military base
+        (2778438472u, 35f, -0.01f), // desert_military_base_b
+        (2940558852u, 35f, -0.01f), // desert_military_base_c
+        (63296637u, 35f, -0.01f),   // desert_military_base_d
+        (2302355126u, 40f, 0f)      // apartment_complex_b_small — living quarters
     };
     private const uint SpotlightPrefab = 2203649450u; // plight.spotlight.on.warm (always-on content light)
     private static readonly (uint Id, float Clearance)[] CabinTypes =
@@ -161,8 +161,8 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         var items = new List<(TownPoint Point, float Rotation, uint BuildingId)>();
         var counts = new Dictionary<uint, int>
         {
-            { 973576591u, 4 }, { 182769745u, 4 }, { 3903103539u, 4 },
-            { 2148214341u, 4 }, { 400079324u, 4 }, { 3653679896u, 4 }
+            { 3180631340u, 4 }, { 3965959566u, 4 }, { 2778438472u, 4 },
+            { 2940558852u, 4 }, { 63296637u, 4 }, { 2302355126u, 4 }
         };
         foreach (var building in Buildings)
         {
@@ -263,14 +263,14 @@ internal sealed class WarzoneV4Layout : IArenaLayout
             return false;
         foreach (var building in Buildings)
             if (DistanceSquared(x, z, building.X, building.Z) <
-                (clearance + building.Clearance + 2f) * (clearance + building.Clearance + 2f))
+                (clearance + building.Clearance + 3f) * (clearance + building.Clearance + 3f))
                 return false;
         foreach (var crate in Crates)
             if (DistanceSquared(x, z, crate.x, crate.z) < (clearance + 3f) * (clearance + 3f))
                 return false;
         foreach (var prop in Props)
             if (DistanceSquared(x, z, prop.X, prop.Z) <
-                (clearance + prop.Clearance + 0.5f) * (clearance + prop.Clearance + 0.5f))
+                (clearance + prop.Clearance + 1.0f) * (clearance + prop.Clearance + 1.0f))
                 return false;
         return true;
     }
@@ -434,6 +434,11 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     {
         switch (id)
         {
+            case 3965959566: // desert_military_base_a
+            case 2778438472: // desert_military_base_b
+            case 2940558852: // desert_military_base_c
+            case 63296637:   // desert_military_base_d
+                return GroundRing(28f, 0.01f);
             case 182769745: // satellite_dish: ground ring inside the plot (local y cancels building.YOffset)
                 return GroundRing(18f, 0.01f);
             case 3903103539: // sphere_tank

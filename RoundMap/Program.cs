@@ -192,8 +192,38 @@ try
                 activeSplat = warzoneMode ? road ? 0 : 4 : road ? 7 : plot ? 0 : 4;
             }
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(layers["topology"].DataStart + index * 4, 4), topology);
-            for (int channel = 0; channel < 8; channel++)
-                bytes[layers["splat"].DataStart + channel * pixels + index] = channel == activeSplat ? (byte)255 : (byte)0;
+            if (v4Mode)
+            {
+                // 2x2 supersampling of the splat channel: 255 -> proportional blend so road/plot/grass/rock
+                // edges are anti-aliased instead of hard one-hot pixels (2048 px over 6000 m = 2.9 m/px).
+                int[] counts = new int[8];
+                double step = worldSize / (double)textureResolution * 0.25;
+                for (int sy = 0; sy < 2; sy++)
+                for (int sx = 0; sx < 2; sx++)
+                {
+                    double sxp = worldX + (sx == 0 ? -step : step);
+                    double szp = worldZ + (sy == 0 ? -step : step);
+                    double sd = Math.Sqrt(sxp * sxp + szp * szp);
+                    int ch;
+                    if (sd < WarzoneV4Layout.PlazaRadius) ch = 0;
+                    else if (sd < flatRadius)
+                    {
+                        bool road = town!.IsRoad((float)sxp, (float)szp);
+                        bool plot = town.IsPlot((float)sxp, (float)szp);
+                        ch = road || plot ? 0 : 4;
+                    }
+                    else if (WarzoneV4Layout.InGate((float)sxp, (float)szp, WarzoneV4Layout.GateHalfWidth + 1f, 340f)) ch = 0;
+                    else ch = V4TerraceRock(sd) ? 3 : 4;
+                    counts[ch]++;
+                }
+                for (int channel = 0; channel < 8; channel++)
+                    bytes[layers["splat"].DataStart + channel * pixels + index] = (byte)(counts[channel] * 255 / 4);
+            }
+            else
+            {
+                for (int channel = 0; channel < 8; channel++)
+                    bytes[layers["splat"].DataStart + channel * pixels + index] = channel == activeSplat ? (byte)255 : (byte)0;
+            }
         }
     }
 
