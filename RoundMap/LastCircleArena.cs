@@ -411,7 +411,7 @@ namespace Oxide.Plugins
             if (arg.Args == null || arg.Args.Length < 2) { arg.ReplyWith("Usage: lastcircle.yscan <x> <z>"); return; }
             float x, z;
             if (!float.TryParse(arg.Args[0].ToString(), out x) || !float.TryParse(arg.Args[1].ToString(), out z)) { arg.ReplyWith("bad numbers"); return; }
-            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain | Rust.Layers.Mask.Construction, QueryTriggerInteraction.Ignore);
+            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore);
             Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
             Puts($"yscan ({x:0.0},{z:0.0}): {hits.Length} hits");
             for (var i = 0; i < hits.Length && i < 12; i++)
@@ -471,11 +471,11 @@ namespace Oxide.Plugins
                 {
                     position.y += height;
                     RaycastHit hit;
-                    if (!Physics.Raycast(position + Vector3.up * 0.75f, Vector3.down, out hit, 1.5f,
-                        Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore) ||
-                        hit.normal.y < 0.9f)
+                    bool gotHit = Physics.Raycast(position + Vector3.up * 0.75f, Vector3.down, out hit, 1.5f,
+                        Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore);
+                    if (!gotHit || hit.normal.y < 0.9f)
                     {
-                        PrintError($"Arena crate {i} has no walkable surface at its authored floor height.");
+                        PrintError($"Arena crate {i} has no walkable surface at its authored floor height (y={position.y:0.00} hit={(gotHit ? hit.collider.name + "@" + hit.point.y.ToString("0.00") + " ny=" + hit.normal.y.ToString("0.00") : "none")}).");
                         continue;
                     }
                     position.y = hit.point.y + 0.15f;
@@ -664,9 +664,6 @@ namespace Oxide.Plugins
             door.health = door.MaxHealth();
             door.SetFlag(BaseEntity.Flags.Locked, true); // Door.SetLocked() in this build always clears the flag
             if (door.IsOpen()) door.SetOpen(false, true);
-            // prefab leaf can sit in the open pose with the Open flag false: force a state cycle
-            door.SetOpen(true, true);
-            door.SetOpen(false, true);
             door.SendNetworkUpdate();
             Puts($"tower door floor {floor}: spawned hp={door.health:0}/{door.MaxHealth():0} open={door.IsOpen()} locked={door.IsLocked()} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0}");
             _tower.Add(door);

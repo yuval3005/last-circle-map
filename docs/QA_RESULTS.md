@@ -148,3 +148,24 @@ Teleported around the V4 arena and looked at the landmarks with the client:
 
 Not observed in the tour: the locked tower doors (not found from the ground-floor angle), the
 supermarket and cabins.
+
+## Bug hunt after the tour — tower doors + gas station (fixed)
+
+- **Tower doors vanished.** `lastcircle.tower` showed `_towerDoors` entries became null and 0 Door entities in the world within ~10 s of the tower build. Root cause: `Door` is a `StabilityEntity` (via `AnimatedBuildingBlock`) and a plugin-spawned door
+  has no support graph → stability 0 → `StabilityEntity.UpdateStability` kills it (`Kill(DestroyMode.Gib)`).
+  Fix: `door.grounded = true` before `Spawn()`. Doors now survive (`alive hp=750/750`), all three floors.
+- **Door never locked.** `Door.SetLocked(true)` in this build ignores its argument (`SetFlagLocal(Flags.Locked, false)`).
+  Fix: `door.SetFlag(BaseEntity.Flags.Locked, true)` → `locked=True`.
+- **3× door HP didn't apply.** `health` setter clamps to `MaxHealth()`, so `door.health = MaxHealth()*3` stayed 250.
+  Fix: `door.maxHealthOverride = MaxHealth()*3; door.health = MaxHealth()` → 750/750.
+- **Gas station floating ~3 m.** `lastcircle.yscan`: concrete slabs at y=98.34, terrain 95.31. Fix:
+  `WarzoneV4Layout` places `gas_station_1` (973576591) with Y −3.0; regenerated `lastcircle-warzone-v4.map`,
+  uploaded to release `preview-2`; server cache/save wiped and re-downloaded. Post-fix yscan: gas_station_extension
+  101.57 (was 104.57) on terrain 95.31 → grounded (in-game screenshot confirmed).
+  The 4 gas-station crates (10/20/22/23) followed the −3 m; after copying the new `LastCircleWarzoneV4.json`
+  into `carbon/data/` the arena reports 48/48 crate positions again.
+- **Still open:** the door leaf still renders in the open pose on the client even though `IsOpen()==false`
+  and the door is locked (tried a SetOpen(true→false) cycle; no effect). Flag/lock state is correct server-side.
+
+New debug commands in `LastCircleArena`: `lastcircle.tower` (tower/doors status) and `lastcircle.yscan <x> <z>`
+(ray scan of structure heights above terrain).
