@@ -71,7 +71,7 @@ namespace Oxide.Plugins
             public float PvpGraceRearmSeconds = 300f;
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
-            public float PvpVignetteHoldSeconds = 3f;
+            public float PvpVignetteHoldSeconds = 2f;
             public float PvpVignetteFadeSeconds = 0.75f;
             public float PvpSafeVignetteStrength = 0.5f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
