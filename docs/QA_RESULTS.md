@@ -169,3 +169,18 @@ supermarket and cabins.
 
 New debug commands in `LastCircleArena`: `lastcircle.tower` (tower/doors status) and `lastcircle.yscan <x> <z>`
 (ray scan of structure heights above terrain).
+
+## Tower walls mis-rotated (fixed 22:15 UTC)
+
+Screenshot from the client showed the tower as an open scaffold (walls sticking out, storeys unenclosed).
+Measured with `lastcircle.yscan` (mask now World|Terrain|Construction): a wall placed at (-1.5,-3) yaw 0
+was hit at (-1.5,-2) and (-1.5,-4.3) but not at (-2.5,-3) → the building-block prefabs run along **local Z**
+(3 m from -1.5..+1.5), not X. Placement code assumed X, so every wall was 90° off.
+Fix: perimeter walls/frames/windows spawn with `yaw = side*90 + 90`.
+The door prefab is oriented the other way (`door.bounds` = 0.20 x 2.20 x 1.20 at yaw 0 → width along X),
+so doors spawn with `yaw = side*90` (i.e. 90° from their frame). Post-fix yscan at (1.5,3.0) hits
+`hinge` at y=103.82 inside the top-floor wall.frame → door seated in the doorway.
+New debug: `lastcircle.towerblocks` dumps all 42 blocks (prefab, pos, yaw, grade); door spawn log now
+includes bounds size/center.
+Note: top storey uses wall.window on all 4 sides (8 window openings) by design — that is why the top floor
+reads as "open" even when enclosed; side walls of levels 0-1 are solid wall blocks.

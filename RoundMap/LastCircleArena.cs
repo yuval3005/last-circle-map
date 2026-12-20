@@ -404,6 +404,23 @@ namespace Oxide.Plugins
             arg.ReplyWith("Tower report written to the log.");
         }
 
+        [ConsoleCommand("lastcircle.towerblocks")]
+        private void ConsoleTowerBlocks(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var i = 0;
+            foreach (var b in _towerBlocks)
+            {
+                if (b == null || b.IsDestroyed) { Puts($"block[{i}] DESTROYED"); i++; continue; }
+                var e = b.transform.eulerAngles;
+                var p = b.transform.position;
+                var bb = b as BuildingBlock;
+                Puts($"block[{i}] {b.ShortPrefabName} pos={p.x:0.00},{p.y:0.00},{p.z:0.00} yaw={e.y:0} grade={(bb != null ? bb.grade.ToString() : "-")}");
+                i++;
+            }
+            arg.ReplyWith("block dump written");
+        }
+
         [ConsoleCommand("lastcircle.yscan")]
         private void ConsoleYScan(ConsoleSystem.Arg arg)
         {
@@ -411,7 +428,7 @@ namespace Oxide.Plugins
             if (arg.Args == null || arg.Args.Length < 2) { arg.ReplyWith("Usage: lastcircle.yscan <x> <z>"); return; }
             float x, z;
             if (!float.TryParse(arg.Args[0].ToString(), out x) || !float.TryParse(arg.Args[1].ToString(), out z)) { arg.ReplyWith("bad numbers"); return; }
-            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore);
+            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain | Rust.Layers.Mask.Construction, QueryTriggerInteraction.Ignore);
             Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
             Puts($"yscan ({x:0.0},{z:0.0}): {hits.Length} hits");
             for (var i = 0; i < hits.Length && i < 12; i++)
@@ -574,8 +591,12 @@ namespace Oxide.Plugins
                         var local = sideRotation * new Vector3((segment - 0.5f) * 3f, 0f, -3f);
                         var doorway = segment == 0 && side == level % 4;
                         var wallPrefab = doorway ? TowerDoorFrame : (level == 2 ? Window : Wall);
-                        SpawnTowerBlock(wallPrefab, new Vector3(local.x, y, local.z), side * 90f);
+                        // Building-block prefabs run along local Z (measured: a wall at yaw 0 spans z -1.5..+1.5).
+                        // +90 turns the face onto the side line; the door shares the frame's orientation.
+                        var wallYaw = side * 90f + 90f;
+                        SpawnTowerBlock(wallPrefab, new Vector3(local.x, y, local.z), wallYaw);
                         if (doorway)
+                            // door prefab width runs along local X (bounds 0.2 x 2.2 x 1.2 at yaw 0), i.e. 90 deg from the wall prefabs
                             SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f, level + 1);
                     }
                 }
@@ -665,7 +686,8 @@ namespace Oxide.Plugins
             door.SetFlag(BaseEntity.Flags.Locked, true); // Door.SetLocked() in this build always clears the flag
             if (door.IsOpen()) door.SetOpen(false, true);
             door.SendNetworkUpdate();
-            Puts($"tower door floor {floor}: spawned hp={door.health:0}/{door.MaxHealth():0} open={door.IsOpen()} locked={door.IsLocked()} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0}");
+            var bnds = door.bounds;
+            Puts($"tower door floor {floor}: spawned hp={door.health:0}/{door.MaxHealth():0} open={door.IsOpen()} locked={door.IsLocked()} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0} boundsSize={bnds.size.x:0.00},{bnds.size.y:0.00},{bnds.size.z:0.00} boundsCenter={bnds.center.x:0.00},{bnds.center.y:0.00},{bnds.center.z:0.00}");
             _tower.Add(door);
             _towerDoors[door] = floor;
         }
