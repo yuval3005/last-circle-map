@@ -4,6 +4,8 @@ Living checklist for the gameplay QA passes. Server side: Carbon console (`lastc
 `carbon/logs/Carbon.Core.log`. Client side: the Rust client on DESKTOP-2UM0GTE, driven through the
 session-1 Atlas desktop agent (`atlas_agent.py` → `C:\Users\jeka\atlas-queue\cmd.json`).
 
+Results of the first pass (PASS/FAIL + evidence): [docs/QA_RESULTS.md](QA_RESULTS.md).
+
 ## Debug tooling in the mod
 
 | Command | Where | What it does |

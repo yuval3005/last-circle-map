@@ -1,0 +1,127 @@
+# Last Circle QA results — v4 pass 1
+
+Date: 2026-12-20 · Build: `f93203e` (main) · Map: `preview-2/lastcircle-warzone-v4.map` · Server identity `last_circle_round_preview` · Client: `DESKTOP-2UM0GTE` (Rust client, 1920×1080 windowed)
+
+Client-side evidence was captured by the session-1 desktop agent (`atlas_agent.py` on the Windows box:
+`C:\Users\jeka\atlas-queue\cmd.json` → `out.json`, screenshots via ImageGrab). Freefall is **not installed**
+on the Windows machine (only the `freefall-linux` fork on jeka-pc), so the agent stood in for it.
+Server-side evidence is `carbon/logs/Carbon.Core.log`; screenshots are in `docs/qa-evidence/`.
+
+Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertions observed ·
+**NOT RUN** = not exercised in this pass (reason given).
+
+## A. Load and baseline
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| A1 | Server boots with v4: 24 building sites, 48 crates, tower 45 pieces | PASS | `Carbon.Core.log`: `Native town scenery is baked into the map: 24 building sites. Runtime ruins are disabled.`, `Round-map arena loot checked: 48 crate positions.`, `Centre tower built: 45 pieces.` (07:14–07:15) | n/a |
+| A2 | `lastcircle.status` → Day 1, radius grows, next phase countdown | PASS | `Last Circle: Day 1 day, Growing, PvP radius 1794m, next phase in 2893s` after reset 07:15:19 | HUD showed `DAY 1 DAY / PvP zone: 448m / Growing` on join (01-first-join.jpg) |
+| A3 | `lastcircle.dump` phase/config/flags sane | PASS | `phase: Day 1 day, Growing, radius 318m… mapRadius=3120`, `config: …`, `flags: winner=False firstBlood=False… marker=True zoneSphere=False` (07:26:24) | — |
+| A4 | 10 min running, no exceptions | PASS | No `ERRO` after the v4 crate-20 fix; last dump 07:51:29 clean | — |
+| A5 | 48 crates + 6 dynamic elite crates in band | PASS | `Dynamic PvP loot: 6 elite crates placed in the ring band (radius 843m).`; `flags: dynamicCrates=6` | 3 plaza crates visible in view (01-first-join.jpg) |
+
+## B. Client join and spawn
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| B1 | Client connects with `client.connect 192.168.50.113:28035` | PASS | Server accepted; player in `activePlayerList` in dump (`player Snipe id=76561198039370795` 07:38:46) | F1 console log: `> client.connect 192.168.50.113:28035`, `Connecting: 192.168.50.113:28035 (Raknet)`, `Loading custom map from …warzone-v4.map`, `Destroyed 1496 map networkables` |
+| B2 | Spawn lands in protected band, band message + 20 s protection | NOT RUN | — | First dump (07:38:46) already had `prot=0` (taken 1 min after spawn) |
+| B3 | Spawn protection blocks damage / counts down | NOT RUN | — | — |
+| B4 | First spawn on solid ground | PASS | — | Woke into world on terrain at (−432,−114) (01-first-join.jpg) |
+
+## C. PvP zone feedback
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| C1 | Walk in: 10→0 toasts, HUD GRACE line, red vignette, active at 0 | PASS | `[debug] grace started: Snipe (10s)` 07:46:21; `[debug] PvP active after grace: Snipe` 07:46:31 | 02-grace.jpg: HUD `GRACE - PVP IN 8s`, toast `PVP STARTS IN 8S`, red vignette |
+| C2 | Grace state in dump (`inside=True active=False graceLeft=…`) | PARTIAL | Dump 07:38:46 showed `inside=True active=True graceLeft=0.0 hasGrace=False` (after), grace transitions logged | Toast countdown visible (02-grace.jpg) |
+| C3 | Leave mid-grace cancels countdown, grace stays available | NOT RUN | — | — |
+| C4 | Leave after active: toast, blue vignette, HUD OUTSIDE | PASS | `[debug] left PvP zone: Snipe` 07:39:01 and 07:46:39 | 04-left-zone.jpg: toast `YOU LEFT THE PVP ZONE - YOU ARE SAFE.`, HUD `OUTSIDE THE PVP ZONE` |
+| C5 | Re-arm after rearm window (300 s; tested with 20 s config) | PASS | `[debug] grace re-armed: Snipe` 07:46:59 (20 s after leaving 07:46:39); re-entry gave grace again (`grace started` 07:47:09) | — |
+| C6 | Vignette fade 1.2 s, hold 2 s, night scale | PARTIAL | Dump `red=0.00 teal=0.00` 9 s after activation (hold ended → faded out as designed) | Vignette seen in 02-grace.jpg / 03-in-pvp.jpg |
+| C7 | `/lastcircle hud` toggles HUD | PASS | — | 12-hud-hidden.jpg: chat `Last Circle HUD hidden. Use /lastcircle hud to show it.`, HUD gone; second call restored it |
+| C8 | Fire ring visible on boundary; map marker | PARTIAL | `PvP fire ring enabled: 12 m spacing, up to 400 points every 5 s, scale 8.` | Fire visible at zone edge in 01-first-join.jpg; marker not inspected |
+
+## D. Announcements / show layer
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| D1 | `LET THE GAMES BEGIN` on `lastcircle.reset confirm` | NOT RUN | — | — |
+| D2 | Phase-change banner `DAY N [NIGHT] — PVP RADIUS Xm — N INSIDE` | PASS | `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 07:47:49; `Skipped to: Day 1 night…` | 05-banner-day1.jpg, 07-phase-night.jpg: HUD `DAY 1 NIGHT`, chat line |
+| D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | NOT RUN | — | — |
+| D4 | First entry: `<NAME> IS THE FIRST TO ENTER THE PVP ZONE` | PASS | `banner shown to Snipe: Snipe IS THE FIRST TO ENTER THE PVP ZONE` 07:46:21 | Chat line visible in 02-grace.jpg |
+| D5 | First blood (needs 2 players) | NOT RUN | `lastcircle.test kill` requires two different online players | — |
+| D6 | 5/10 kill streak banners (needs 2 players) | NOT RUN | — | — |
+| D7 | Multi-kill personal ≤3 / server-wide 4+ | NOT RUN | — | — |
+| D8 | Supply drop banner + chat | PASS | `banner shown to Snipe: SUPPLY DROP — -501, -373` 07:48:57; `Airdrop triggered.` | 08-supply-drop-chat.jpg: chat `SUPPLY DROP — -501, -373` |
+| D9 | Team eliminated | NOT RUN | — | — |
+| D10 | Tower door destroyed | NOT RUN | — | — |
+| D11 | Armada claimed | NOT RUN | — | — |
+| D12 | Winner declared | NOT RUN | — | — |
+| D13 | `AnnouncementsEnabled=false` silences everything | NOT RUN | — | — |
+
+**Banner regression fixed during this pass**: banner was invisible parented to `Hud` → moved to `Overlay`;
+an older banner's 3.2 s hide timer could kill a newer banner → per-player sequence guard +
+`BannerSeconds` config. Verified: 06-banner-second-announce.jpg shows the second of two back-to-back
+announces still up after the first timer elapsed (`banner shown… FIRST ANNOUNCE` 07:48:37 →
+`SECOND ANNOUNCE` 07:48:38).
+
+## E. Loot
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| E1 | Crate tiers by radius (8 elite, 8 weapon, 8 medical, 8 food, 16 basic) | PARTIAL | 48 crate positions validated at boot | 10-crate-open-prompt.jpg (crate at plaza, `OPEN` prompt), 11-crate-loot.jpg: crate opened via E — 4 long-gun items, 2 ammo types ×9, components ×25 |
+| E2 | Scrap amounts 25/10/5 per tier | NOT RUN | — | (loot panel showed ×25 component, tier-by-tier not checked) |
+| E3 | Dynamic loot swap at day change | PARTIAL | `Dynamic PvP loot: 6 elite crates placed in the ring band (radius …)` on load/phase; not observed across a real day boundary | — |
+| E4 | Airdrop crate inside current circle | PARTIAL | `Airdrop triggered.` 07:48:57 | Chat line 08-supply-drop-chat.jpg (crate/plane not seen) |
+| E5 | Armada crate contents (minigun, 1000× ammo, plate set, 2 syringes) | NOT RUN | — | — |
+
+## F. TC protection and decay
+F1–F6: **NOT RUN** (no TC placed/building built this pass; `flags decayTicks=3` shows the decay ticker is live).
+
+## G. Centre tower
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| G1 | Tower present at (0,0), 3 storeys, stairs | PARTIAL | `Centre tower built: 45 pieces.` | 09-tower.jpg: 3-storey tower with stair flights at plaza centre |
+| G2 | Only 3 locked doors breakable | NOT RUN | — | — |
+| G3 | Top-floor windows shoot-through / no walk | NOT RUN | — | — |
+| G4 | Door destroyed announcement / Armada claim | NOT RUN | — | — |
+
+## H. Balance systems
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| H1 | Night slow shrink (scale 0.5) | PASS | Dump 07:49:14: `Day 1 night, Growing, radius 848` (skip at 07:47:49 → 840; 30 min night → 1000 = dayFrac[0]); matches formula | HUD `DAY 1 NIGHT … PvP zone: 848m` (07-phase-night.jpg) |
+| H2 | Flying vehicles killed before day 2 | NOT RUN | — | — |
+| H3 | Dangerous animals die in circle | NOT RUN | — | — |
+| H4 | Loot quality / dynamic loot config honored | NOT RUN | — | — |
+
+## I. Endgame, respawns, TC designation
+I1–I6: **NOT RUN**.
+
+## J. Operations
+
+| ID | Goal | Status | Server evidence | Client evidence |
+| --- | --- | --- | --- | --- |
+| J1 | `c.reload LastCircle` clean | PASS | Multiple reloads: `Unloaded`/`Loaded plugin LastCircle … [611ms]`, `PvP fire ring enabled`, `Dynamic PvP loot…` | Game kept running across reloads |
+| J2 | `lastcircle.test skip` walks phases | PASS | `Skipped to: Day 1 night, Growing, radius 840m, next phase in 1799s` 07:47:49 | 07-phase-night.jpg |
+| J3 | Non-admin test command rejected | NOT RUN | — | — |
+| J4 | 15 min client connected, no errors | PASS | No `ERRO` from 07:37 to 07:52 UTC | Client connected continuously, playable 07:37–07:52 |
+| J5 | `/lastcircle debug` from admin chat writes dump | PASS | `=== LastCircle debug dump 2026-12-20T05:51:29…` after chat command | Chat command accepted (admin) |
+
+## Debug tooling used (all in `RoundPreviewServer/carbon/plugins/LastCircle.cs`)
+
+- `lastcircle.dump` / `lastcircle.test state` — phase, config summary, flags, per-player PvP state
+  (`inside/active/graceLeft/hasGrace/outsideFor/prot/streak/multi/red/teal`), team lines.
+- `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim>`
+- `/lastcircle status | hud | tc | debug`
+- `DebugLogEnabled` → `[debug]` lines for grace start / PvP active / left zone / re-arm / banner shown.
+- `BannerSeconds` config (default 3.2).
+
+## Not covered this pass (needs a second player or a building session)
+
+- Everything needing 2 accounts: first blood, streaks, multi-kill, team elimination, winner.
+- TC flows (F1–F6, I1–I6) and the tower interior (G2–G4).
+- Spawn band/protection timing (B2–B3), leave-mid-grace (C3), shrink warning (D3), reset banner (D1),
+  announcements-disabled (D13), vehicles/animals (H2–H3), airdrop crate contents (E5).
