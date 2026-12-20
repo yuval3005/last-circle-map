@@ -39,5 +39,6 @@
   "SafeZoneDecayPercentPerMinute": 1.5,
   "SafeZoneDecayIntervalSeconds": 60.0,
   "BuildBufferMetres": 50.0,
-  "AirdropIntervalMinutes": 10.0
+  "AirdropIntervalMinutes": 10.0,
+  "DynamicLootCount": 6
 }

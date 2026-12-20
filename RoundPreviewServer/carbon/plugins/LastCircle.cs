@@ -36,6 +36,8 @@ namespace Oxide.Plugins
         private Timer _decayTimer;
         private Timer _airdropTimer;
         private int _decayTicks;
+        private int _lootDay;
+        private readonly List<BaseEntity> _dynamicCrates = new List<BaseEntity>();
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
         private const string HudName = "LastCircle.Hud";
@@ -65,6 +67,7 @@ namespace Oxide.Plugins
             public float SafeZoneDecayIntervalSeconds = 60f;
             public float BuildBufferMetres = 50f;
             public float AirdropIntervalMinutes = 10f;
+            public int DynamicLootCount = 6;
             public float InitialRadiusFraction = 0.08f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
@@ -197,6 +200,10 @@ namespace Oxide.Plugins
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
                 _zoneMarker.Kill();
             _pvpState.Clear();
+            foreach (var crate in _dynamicCrates)
+                if (crate != null && !crate.IsDestroyed)
+                    crate.Kill();
+            _dynamicCrates.Clear();
             foreach (var player in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(player, HudName);
@@ -352,6 +359,12 @@ namespace Oxide.Plugins
             foreach (var player in BasePlayer.activePlayerList)
                 ShowHud(player, phase);
             UpdateTcZoneNotifications(phase);
+
+            if (phase.Day != _lootDay)
+            {
+                _lootDay = phase.Day;
+                UpdateDynamicLoot(phase);
+            }
 
             if (phase.Day != _announcedDay || phase.IsNight != _announcedNight)
             {
@@ -650,6 +663,35 @@ namespace Oxide.Plugins
                 PrintToChat($"<color=#ffbd59>Last Circle:</color> Supply crate dropped in the PvP zone at {point.x:0}, {point.z:0}.");
                 return;
             }
+        }
+
+        private void UpdateDynamicLoot(Phase phase)
+        {
+            foreach (var crate in _dynamicCrates)
+                if (crate != null && !crate.IsDestroyed)
+                    crate.Kill();
+            _dynamicCrates.Clear();
+            if (_config.DynamicLootCount <= 0 || phase.Radius < 150f)
+                return;
+            var spawned = 0;
+            for (var attempt = 0; attempt < 60 && spawned < _config.DynamicLootCount; attempt++)
+            {
+                var angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                var r = phase.Radius * UnityEngine.Random.Range(0.55f, 0.9f);
+                var point = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+                var h = TerrainMeta.HeightMap.GetHeight(point);
+                if (h <= TerrainMeta.WaterMap.GetHeight(point) + 1f)
+                    continue;
+                point.y = h + 0.3f;
+                var entity = GameManager.server.CreateEntity("assets/bundled/prefabs/radtown/crate_elite.prefab", point, Quaternion.identity) as LootContainer;
+                if (entity == null)
+                    continue;
+                entity.enableSaving = false;
+                entity.Spawn();
+                _dynamicCrates.Add(entity);
+                spawned++;
+            }
+            Puts($"Dynamic PvP loot: {spawned} elite crates placed in the ring band (radius {phase.Radius:0}m).");
         }
 
         private void OnEntityBuilt(Planner planner, GameObject gameObject)
@@ -1072,13 +1114,31 @@ namespace Oxide.Plugins
 
         private void OnEntitySpawned(BaseNetworkable entity)
         {
-            if (_config.VehicleSpawnUnlockDay <= 0 || entity == null)
+            if (entity == null)
+                return;
+            var animal = entity as BaseAnimalNPC;
+            if (animal != null && IsDangerousAnimal(animal))
+            {
+                if (IsInside(animal.transform.position, GetPhase().Radius))
+                    NextTick(() => { if (animal != null && !animal.IsDestroyed) animal.Kill(); });
+                return;
+            }
+            if (_config.VehicleSpawnUnlockDay <= 0)
                 return;
             if (entity is Minicopter || entity is ScrapTransportHelicopter || entity is AttackHelicopter || entity is HotAirBalloon)
             {
                 if (GetPhase().Day < _config.VehicleSpawnUnlockDay)
                     NextTick(() => { if (entity != null && !entity.IsDestroyed) entity.Kill(); });
             }
+        }
+
+        private static bool IsDangerousAnimal(BaseAnimalNPC animal)
+        {
+            var name = animal.ShortPrefabName ?? "";
+            name = name.ToLowerInvariant();
+            return name.Contains("bear") || name.Contains("wolf") || name.Contains("boar") ||
+                   name.Contains("tiger") || name.Contains("snake") || name.Contains("croc") ||
+                   name.Contains("shark");
         }
 
         private void OnPlayerDeath(BasePlayer player, HitInfo info)

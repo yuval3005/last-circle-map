@@ -61,3 +61,25 @@ concentration alone does not break that — it enlarges the prize for the outsid
   rarity spread across the map; low skill floor, high skill ceiling.
 - **ARC Raiders model**: "extract or push deeper" is the product — depth must be the only source
   of the best gear.
+
+## Implementation status (shipped)
+
+| # | Item | State |
+|---|---|---|
+| 1 | Loot quality by radius | done — elite crates only within 90 m of centre |
+| 2 | Dynamic loot per phase | done — `DynamicLootCount` (6) elite crates respawn each day at 0.55–0.9 of the radius |
+| 3 | Safe-zone TC decay multiplier | done — `SafeZoneDecayPercentPerMinute` 1.5, `SafeZoneDecayIntervalSeconds` 60, team-size scaling ×(1 + 0.5 per extra member, cap ×3) |
+| 4 | 50 m no-build buffer | done — `BuildBufferMetres` 50 (bypassed if builder's TC is inside) |
+| 5 | Night slow shrink | done — `NightMovement: "Slow"`, `NightShrinkScale` 0.5 |
+| 6 | TC-based base protection | done — TC outside circle protects its structures; TC inside → damageable instantly; authed/owner and decay exempt |
+| 7 | Bodies lootable | default Rust behaviour, no corpse protection |
+| 8 | Airdrop inside zone | done — `AirdropIntervalMinutes` 10, elite crate + chat coordinates |
+| 9 | TC swallowed + decay reminders | done |
+| 10 | In-zone counter + kill feed | done — HUD `In PvP now: N`, zone kills, first blood, 3/5/10 streaks |
+| 11 | Grace visibility | chat announcement on entry ("X is entering the PvP zone") |
+| 12 | Team-size pressure | done via decay team multiplier (`PvpGraceRearmSeconds` 300 solo unchanged) |
+| 13 | Conflict notifications | phase change count, first blood, streaks, TC swallowed, decay notice |
+| 14 | Scrap economy | scrap added to every crate tier (25 / 10 / 5) |
+| 15 | Animals | dangerous animals (bear/wolf/boar/tiger/snake/croc/Shark by short prefab name) killed on spawn inside the PvP circle |
+| 16 | Centre tower | 3 storeys, sealed roof, top floor windows, indestructible blocks + Armada crate, only 3 locked metal doors (×3 HP) breakable; Armada cache = minigun, 1000 rifle ammo, heavy plate set, 2 syringes |
+| 17 | Vehicle lock | flying vehicles suppressed until Day 2 (`VehicleSpawnUnlockDay` 2); boats/cars/horses unaffected |
