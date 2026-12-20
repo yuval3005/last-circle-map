@@ -54,6 +54,9 @@ Keep the router's game-port forward closed until access is tested with both an i
 - Day-end radii are 25%, 50%, 75%, and 100% of the mode's map-covering radius.
 - A ring of fire on the ground marks the live PvP boundary and expands with it (toggle/tune with the `FireRing*` settings in the plugin config; `FireRingEffect` selects the fire effect prefab, `FireRingScale` sizes each flame so the ring is continuous).
 - While inside the PvP zone the player gets a red screen vignette (`PvpVignetteEnabled`, image at `PvpVignetteUrl`) and crossing the boundary pops a toast (`PvpToastEnabled`). An optional translucent red zone sphere is available via `ZoneSphereEnabled`.
+- Entering the PvP zone starts a 10-second grace countdown (`PvpGraceSeconds`): toast each second, the red vignette ramps, and damage is blocked until it ends; leaving early cancels it. The grace charge re-arms after 5 minutes fully outside (`PvpGraceRearmSeconds`). Leaving the zone shows a blue vignette and a "you are safe" toast.
+- Announcer layer (`AnnouncementsEnabled`): server-wide banner + chat line + sound sting on phase changes, first entry, first blood, streaks, most wanted, shrink warning, supply drops, team eliminations, tower door breaches, Armada claim and winner. UT-style multi-kill titles (MULTI/MEGA/ULTRA/MONSTER/LUDICROUS KILL, HOLY SHIT) fire server-wide at 4+ rapid kills; DOUBLE/TRIPLE KILL are shown only to the killer. See [docs/ANNOUNCER.md](docs/ANNOUNCER.md).
+- Inside the circle: TC-based base protection, safe-zone TC decay, 50 m no-build buffer, per-day dynamic elite loot, dangerous animals removed, flying vehicles locked until Day 2. Details and shipped status: [docs/BALANCE.md](docs/BALANCE.md).
 - Designate a main TC by looking at an authorized cupboard and using `/lastcircle tc`.
 - Before the final phase, teams have up to three voluntary main-TC changes; replacing a destroyed TC does not consume one.
 - Final-phase main-TC changes are locked. Teams without a main TC, or whose main TC is destroyed, lose respawns; their remaining living members can still fight.
@@ -103,6 +106,7 @@ V3 SHA-256:
 - [MapTools/](MapTools/): read-only version-10 map inspector.
 - [RoundPreviewServer/](RoundPreviewServer/): runnable launchers and matching deployed plugin sources.
 - [config/LastCircle.json](config/LastCircle.json): clean V3 defaults, not private live data.
+- [docs/](docs/): [BALANCE.md](docs/BALANCE.md) (safe-zone/PvP balance, shipped status), [ANNOUNCER.md](docs/ANNOUNCER.md) (show layer events, multi-kill ladder, limitations), [PVP_FEEDBACK.md](docs/PVP_FEEDBACK.md) (grace, toasts, vignettes), [CUSTOM_AUDIO.md](docs/CUSTOM_AUDIO.md) (voice-line bundle investigation).
 - [setup.ps1](setup.ps1): fresh Windows installation from official distributions.
 
 No NuGet packages are needed by the map tools; they reference the installed Rust `LZ4.dll`. With .NET 9 and the server installed:

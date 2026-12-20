@@ -10,7 +10,7 @@ concentration alone does not break that — it enlarges the prize for the outsid
 
 ## Decisions log
 
-### Agreed core mechanics (to build)
+### Agreed core mechanics (shipped — see the status table at the bottom)
 
 | # | Mechanic | Detail |
 |---|---|---|
@@ -44,9 +44,10 @@ concentration alone does not break that — it enlarges the prize for the outsid
 
 ### Open questions
 
-1. Grace blip visibility timing (after 3 s?).
-2. Exact `SafeTcDecayMultiplier` and team-size curve — tune in a live round.
-3. Does the centre tower / minigun respawn each round, or one-shot per match?
+1. Grace blip visibility timing (after 3 s?) — **not implemented**; only the chat announcement exists.
+2. Exact decay number and team-size curve — currently `SafeZoneDecayPercentPerMinute` 1.5 (team ×(1 + 0.5 per extra member), cap ×3); tune in a live round.
+3. Does the centre tower / Armada reset each round? — **not today**: `lastcircle.reset confirm` does not touch the arena; the Armada is one-shot per server session (until `c.reload LastCircleArena`/restart).
+4. Real voice announcer lines — custom audio investigation in `docs/CUSTOM_AUDIO.md`.
 
 ## Player psychology support
 
@@ -75,11 +76,12 @@ concentration alone does not break that — it enlarges the prize for the outsid
 | 7 | Bodies lootable | default Rust behaviour, no corpse protection |
 | 8 | Airdrop inside zone | done — `AirdropIntervalMinutes` 10, elite crate + chat coordinates |
 | 9 | TC swallowed + decay reminders | done |
-| 10 | In-zone counter + kill feed | done — HUD `In PvP now: N`, zone kills, first blood, 3/5/10 streaks |
-| 11 | Grace visibility | chat announcement on entry ("X is entering the PvP zone") |
+| 10 | In-zone counter + kill feed | done — HUD `In PvP now: N`, zone kills, first blood, 5/10 session streaks, UT-style multi-kill titles at 4+ server-wide (2–3 personal) |
+| 11 | Grace visibility | **partly** — server chat announcement on entry ("X is entering the PvP zone"); the map-marker blip is not implemented (parked) |
 | 12 | Team-size pressure | done via decay team multiplier (`PvpGraceRearmSeconds` 300 solo unchanged) |
-| 13 | Conflict notifications | phase change count, first blood, streaks, TC swallowed, decay notice |
+| 13 | Conflict notifications | done — announcer banner + chat + sting for phase change, shrink warning, first entry, first blood, streaks, most wanted, supply drop, team elimination, tower door breach, Armada claim, winner; TC swallowed + decay notices stay chat-only (`docs/ANNOUNCER.md`) |
 | 14 | Scrap economy | scrap added to every crate tier (25 / 10 / 5) |
 | 15 | Animals | dangerous animals (bear/wolf/boar/tiger/snake/croc/Shark by short prefab name) killed on spawn inside the PvP circle |
-| 16 | Centre tower | 3 storeys, sealed roof, top floor windows, indestructible blocks + Armada crate, only 3 locked metal doors (×3 HP) breakable; Armada cache = minigun, 1000 rifle ammo, heavy plate set, 2 syringes |
+| 16 | Centre tower | 3 storeys, sealed roof, top floor windows, indestructible blocks + Armada crate, only 3 locked metal doors (×3 HP) breakable; Armada cache = minigun, 1000 rifle ammo, heavy plate set, 2 syringes; door breach + Armada claim raise server-wide announcements |
 | 17 | Vehicle lock | flying vehicles suppressed until Day 2 (`VehicleSpawnUnlockDay` 2); boats/cars/horses unaffected |
+| 18 | Announcer / show layer | done — centered CUI banner (3.2 s) + colored chat + sound sting; `AnnouncementsEnabled`; events, thresholds and limitations in `docs/ANNOUNCER.md` |

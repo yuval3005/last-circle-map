@@ -1,6 +1,8 @@
 # PvP feedback (LastCircle.cs)
 
-What the player sees/feels at the PvP-zone boundary.
+What the player sees/feels at the PvP-zone boundary. The server-wide show layer
+(banners, chat lines, stings for kills / phase changes / tower events) is separate and
+documented in [ANNOUNCER.md](ANNOUNCER.md).
 
 ## Entering the zone
 
