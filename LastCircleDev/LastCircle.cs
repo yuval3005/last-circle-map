@@ -37,6 +37,9 @@ namespace Oxide.Plugins
         private Timer _airdropTimer;
         private int _decayTicks;
         private int _lootDay;
+        private bool _shrinkWarned;
+        private bool _firstEnterAnnounced;
+        private readonly HashSet<string> _eliminatedTeams = new HashSet<string>();
         private readonly List<BaseEntity> _dynamicCrates = new List<BaseEntity>();
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
@@ -332,6 +335,9 @@ namespace Oxide.Plugins
             _announcedNight = false;
             _winnerDeclared = false;
             _firstBloodAnnounced = false;
+            _shrinkWarned = false;
+            _firstEnterAnnounced = false;
+            _eliminatedTeams.Clear();
             _killStreaks.Clear();
             _tcInsideState.Clear();
             _tcSwallowedCount = 0;
@@ -374,8 +380,27 @@ namespace Oxide.Plugins
             {
                 _announcedDay = phase.Day;
                 _announcedNight = phase.IsNight;
+                _shrinkWarned = false;
                 Announce($"DAY {phase.Day}{(phase.IsNight ? " NIGHT" : "")} — PVP RADIUS {phase.Radius:0}m — {CountPvpPlayers()} INSIDE", "#f0ad4e");
+                ulong topId = 0;
+                var top = 0;
+                foreach (var entry in _killStreaks)
+                {
+                    if (entry.Value > top) { top = entry.Value; topId = entry.Key; }
+                }
+                if (top >= 3)
+                {
+                    var topPlayer = BasePlayer.FindByID(topId);
+                    if (topPlayer != null)
+                        Announce($"MOST WANTED — {topPlayer.displayName} ({top} KILLS)", "#c74c4c", "assets/bundled/prefabs/fx/kill_notify.prefab");
+                }
             }
+            if (!_shrinkWarned && phase.Movement != "Final circle" && phase.SecondsToChange > 0f && phase.SecondsToChange <= 30f)
+            {
+                _shrinkWarned = true;
+                Announce("THE CIRCLE IS ABOUT TO GROW", "#ffbd59");
+            }
+            CheckEliminations();
 
             if (phase.Radius >= _mapRadius * 0.999f)
             {
@@ -571,6 +596,35 @@ namespace Oxide.Plugins
             return count;
         }
 
+        private void OnLastCircleAnnounce(string text)
+        {
+            Announce(text);
+        }
+
+        private void CheckEliminations()
+        {
+            foreach (var entry in _teams)
+            {
+                var team = entry.Value;
+                if (!team.RespawnsDisabled || _eliminatedTeams.Contains(entry.Key))
+                    continue;
+                var alive = false;
+                foreach (var player in BasePlayer.activePlayerList)
+                {
+                    if (player != null && !player.IsNpc && GetTeamKey(player) == entry.Key && !player.IsDead())
+                    {
+                        alive = true;
+                        break;
+                    }
+                }
+                if (!alive)
+                {
+                    _eliminatedTeams.Add(entry.Key);
+                    Announce($"TEAM {entry.Key} IS ELIMINATED", "#c74c4c", "assets/bundled/prefabs/fx/kill_notify.prefab");
+                }
+            }
+        }
+
         private void UpdateTcZoneNotifications(Phase phase)
         {
             foreach (var entity in BaseNetworkable.serverEntities)
@@ -750,6 +804,11 @@ namespace Oxide.Plugins
                     state.Inside = inside;
                     if (inside)
                     {
+                        if (!_firstEnterAnnounced)
+                        {
+                            _firstEnterAnnounced = true;
+                            Announce($"{player.displayName} IS THE FIRST TO ENTER THE PVP ZONE", "#ffbd59");
+                        }
                         if (_config.PvpGraceSeconds > 0f && state.HasGraceAvailable)
                         {
                             state.Active = false;

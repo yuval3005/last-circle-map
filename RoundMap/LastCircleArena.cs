@@ -33,6 +33,9 @@ namespace Oxide.Plugins
         private readonly HashSet<BaseEntity> _scenery = new HashSet<BaseEntity>();
         private readonly List<BaseEntity> _tower = new List<BaseEntity>();
         private readonly HashSet<BaseEntity> _towerBlocks = new HashSet<BaseEntity>();
+        private readonly Dictionary<BaseEntity, int> _towerDoors = new Dictionary<BaseEntity, int>();
+        private BaseEntity _armadaCrate;
+        private bool _armadaClaimed;
         private readonly Dictionary<int, BaseEntity> _crates = new Dictionary<int, BaseEntity>();
         private Timer _refreshTimer;
         private NativeTownData _nativeTown;
@@ -371,6 +374,26 @@ namespace Oxide.Plugins
             return block != null && _towerBlocks.Contains(block) ? (object)true : null;
         }
 
+        private void OnEntityDeath(BaseCombatEntity entity, HitInfo info)
+        {
+            if (entity == null)
+                return;
+            int floor;
+            if (_towerDoors.TryGetValue(entity, out floor))
+            {
+                _towerDoors.Remove(entity);
+                Interface.CallHook("LastCircleAnnounce", $"A DOOR AT THE TOWER HAS BEEN DESTROYED — FLOOR {floor}");
+            }
+        }
+
+        private void OnLootEntity(BasePlayer player, BaseEntity entity)
+        {
+            if (_armadaClaimed || player == null || entity == null || entity != _armadaCrate)
+                return;
+            _armadaClaimed = true;
+            Interface.CallHook("LastCircleAnnounce", "THE ARMADA HAS BEEN CLAIMED BY " + player.displayName);
+        }
+
         private void RefreshCrates()
         {
             for (int i = 0; i < 48; i++)
@@ -497,7 +520,7 @@ namespace Oxide.Plugins
                         var wallPrefab = doorway ? TowerDoorFrame : (level == 2 ? Window : Wall);
                         SpawnTowerBlock(wallPrefab, new Vector3(local.x, y, local.z), side * 90f);
                         if (doorway)
-                            SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f);
+                            SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f, level + 1);
                     }
                 }
             }
@@ -547,6 +570,7 @@ namespace Oxide.Plugins
             AddItem(inventory, "syringe.medical", 2);
             _tower.Add(crate);
             _towerBlocks.Add(crate);
+            _armadaCrate = crate;
         }
 
         private void SpawnTowerBlock(string prefab, Vector3 position, float yaw)
@@ -569,7 +593,7 @@ namespace Oxide.Plugins
             _tower.Add(entity);
         }
 
-        private void SpawnTowerDoor(Vector3 position, float yaw)
+        private void SpawnTowerDoor(Vector3 position, float yaw, int floor)
         {
             var door = GameManager.server.CreateEntity(TowerDoor, position, Quaternion.Euler(0f, yaw, 0f)) as Door;
             if (door == null)
@@ -580,6 +604,7 @@ namespace Oxide.Plugins
             door.SetLocked(true);
             door.SendNetworkUpdate();
             _tower.Add(door);
+            _towerDoors[door] = floor;
         }
 
         private void Unload()
@@ -599,6 +624,9 @@ namespace Oxide.Plugins
                     entity.Kill();
             _tower.Clear();
             _towerBlocks.Clear();
+            _towerDoors.Clear();
+            _armadaCrate = null;
+            _armadaClaimed = false;
         }
     }
 }
