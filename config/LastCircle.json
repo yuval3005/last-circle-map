@@ -42,5 +42,7 @@
   "AirdropIntervalMinutes": 10.0,
   "DynamicLootCount": 6,
   "AnnouncementsEnabled": true,
-  "MapRadiusFraction": 0.52
+  "MapRadiusFraction": 0.52,
+  "DebugLogEnabled": true,
+  "BannerSeconds": 3.2
 }

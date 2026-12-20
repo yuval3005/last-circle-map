@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Oxide.Core;
 using Oxide.Core.Plugins;
 using Oxide.Game.Rust.Cui;
@@ -45,6 +46,7 @@ namespace Oxide.Plugins
         private readonly List<BaseEntity> _dynamicCrates = new List<BaseEntity>();
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
+        private readonly Dictionary<ulong, int> _bannerSeq = new Dictionary<ulong, int>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
@@ -75,6 +77,8 @@ namespace Oxide.Plugins
             public float AirdropIntervalMinutes = 10f;
             public int DynamicLootCount = 6;
             public bool AnnouncementsEnabled = true;
+            public float BannerSeconds = 3.2f;
+            public bool DebugLogEnabled = true;
             public float InitialRadiusFraction = 0.08f;
             public float MapRadiusFraction = 0.72f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
@@ -299,6 +303,157 @@ namespace Oxide.Plugins
                 return false;
             }
             return true;
+        }
+
+        private void Dbg(string message)
+        {
+            if (_config != null && _config.DebugLogEnabled)
+                Puts("[debug] " + message);
+        }
+
+        private string DescribePhase(Phase phase) =>
+            $"Day {phase.Day} {(phase.IsNight ? "night" : "day")}, {phase.Movement}, radius {phase.Radius:0}m, next phase in {phase.SecondsToChange:0}s";
+
+        private string BuildDebugDump()
+        {
+            var now = DateTime.UtcNow;
+            var phase = GetPhase();
+            var sb = new StringBuilder();
+            sb.AppendLine("=== LastCircle debug dump " + now.ToString("o") + " ===");
+            sb.AppendLine($"phase: {DescribePhase(phase)} mapRadius={_mapRadius:0} started={_matchStartedUtc:o}");
+            sb.AppendLine($"config: mapFrac={_config.MapRadiusFraction} initFrac={_config.InitialRadiusFraction:0.######} " +
+                          $"dayFrac=[{string.Join(",", Array.ConvertAll(_config.DayEndRadiusFractions, f => f.ToString("0.#####")))}] " +
+                          $"spawnGap={_config.SpawnBandGapFraction:0.######} spawnW={_config.SpawnBandWidthFraction:0.000###} " +
+                          $"grace={_config.PvpGraceSeconds} rearm={_config.PvpGraceRearmSeconds} nightMove={_config.NightMovement} nightScale={_config.NightShrinkScale} " +
+                          $"announcer={_config.AnnouncementsEnabled} sound={_config.PvpSoundEnabled} toast={_config.PvpToastEnabled} vignette={_config.PvpVignetteEnabled} " +
+                          $"decay={_config.SafeZoneDecayPercentPerMinute}%/min/{_config.SafeZoneDecayIntervalSeconds}s buffer={_config.BuildBufferMetres}m " +
+                          $"airdropEvery={_config.AirdropIntervalMinutes}min dynamicLoot={_config.DynamicLootCount} vehicleUnlockDay={_config.VehicleSpawnUnlockDay} fireRing={_config.FireRingEnabled}");
+            sb.AppendLine($"flags: winner={_winnerDeclared} firstBlood={_firstBloodAnnounced} firstEnter={_firstEnterAnnounced} shrinkWarned={_shrinkWarned} " +
+                          $"lootDay={_lootDay} dynamicCrates={_dynamicCrates.Count} decayTicks={_decayTicks} tcSwallowed={_tcSwallowedCount} " +
+                          $"tcInsideStates={_tcInsideState.Count} teams={_teams.Count} eliminated={_eliminatedTeams.Count} " +
+                          $"marker={(_zoneMarker != null && !_zoneMarker.IsDestroyed)} zoneSphere={_zoneSphere != null}");
+            foreach (var p in BasePlayer.activePlayerList)
+            {
+                if (p == null || p.IsNpc)
+                    continue;
+                PvpState st = null;
+                _pvpState.TryGetValue(p.userID, out st);
+                DateTime sp;
+                var prot = _spawnProtection.TryGetValue(p.userID, out sp) ? Math.Max(0d, (sp - now).TotalSeconds) : 0d;
+                string teamKey;
+                _playerTeams.TryGetValue(p.userID, out teamKey);
+                int streak, multi;
+                _killStreaks.TryGetValue(p.userID, out streak);
+                _multiKills.TryGetValue(p.userID, out multi);
+                var pos = p.transform.position;
+                var dist = Mathf.Sqrt(pos.x * pos.x + pos.z * pos.z);
+                sb.AppendLine($"player {p.displayName} id={p.userID} pos=({pos.x:0},{pos.z:0}) dist={dist:0} hp={p.health:0} team={teamKey ?? "-"} " +
+                              $"inside={(st != null && st.Inside)} active={(st != null && st.Active)} graceLeft={(st != null && st.GraceUntil > now ? (st.GraceUntil - now).TotalSeconds : 0d):0.0} " +
+                              $"hasGrace={(st != null && st.HasGraceAvailable)} outsideFor={(st != null && st.OutsideSince != DateTime.MinValue ? (now - st.OutsideSince).TotalSeconds : 0d):0} " +
+                              $"prot={prot:0} streak={streak} multi={multi} red={st?.RedAlpha ?? 0f:0.00} teal={st?.TealAlpha ?? 0f:0.00}");
+            }
+            foreach (var kv in _teams)
+                sb.AppendLine($"team {kv.Key}: mainTc={kv.Value.MainTcId} voluntary={kv.Value.VoluntaryChanges} respawnsDisabled={kv.Value.RespawnsDisabled} eliminated={_eliminatedTeams.Contains(kv.Key)}");
+            return sb.ToString();
+        }
+
+        private BasePlayer FindOnlinePlayer(string idOrName)
+        {
+            ulong id;
+            if (ulong.TryParse(idOrName, out id))
+                return BasePlayer.FindByID(id);
+            return BasePlayer.Find(idOrName);
+        }
+
+        [ConsoleCommand("lastcircle.dump")]
+        private void ConsoleDumpCommand(ConsoleSystem.Arg arg)
+        {
+            if (!CanUseServerConsole(arg))
+                return;
+            var text = BuildDebugDump();
+            Puts(text);
+            arg.ReplyWith("LastCircle state dumped to the server log (" + text.Length + " chars).");
+        }
+
+        [ConsoleCommand("lastcircle.test")]
+        private void ConsoleTestCommand(ConsoleSystem.Arg arg)
+        {
+            if (!CanUseServerConsole(arg))
+                return;
+            var args = arg.Args;
+            if (args == null || args.Length == 0)
+            {
+                arg.ReplyWith("Usage: lastcircle.test <skip | state | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killerId> <victimId>>");
+                return;
+            }
+            var parts = new string[args.Length];
+            for (var i = 0; i < args.Length; i++)
+                parts[i] = args[i].ToString();
+            var sub = parts[0].ToLowerInvariant();
+            if (sub == "skip")
+            {
+                var phase = GetPhase();
+                if (phase.SecondsToChange <= 0d || phase.Day >= 4 && phase.IsNight)
+                {
+                    arg.ReplyWith("Nothing to skip: " + DescribePhase(phase));
+                    return;
+                }
+                _matchStartedUtc = _matchStartedUtc.AddSeconds(-(phase.SecondsToChange + 1d));
+                SaveMatchData();
+                UpdatePhase();
+                arg.ReplyWith("Skipped to: " + DescribePhase(GetPhase()));
+                return;
+            }
+            if (sub == "state")
+            {
+                Puts(BuildDebugDump());
+                arg.ReplyWith("State dumped to the server log.");
+                return;
+            }
+            if (sub == "announce")
+            {
+                if (parts.Length < 2) { arg.ReplyWith("Usage: lastcircle.test announce <text>"); return; }
+                Announce(string.Join(" ", parts, 1, parts.Length - 1));
+                arg.ReplyWith("Announced.");
+                return;
+            }
+            if (sub == "airdrop")
+            {
+                SpawnZoneAirdrop();
+                arg.ReplyWith("Airdrop triggered.");
+                return;
+            }
+            if (sub == "tp")
+            {
+                if (parts.Length != 4) { arg.ReplyWith("Usage: lastcircle.test tp <id|name> <x> <z>"); return; }
+                var player = FindOnlinePlayer(parts[1]);
+                float x, z;
+                if (player == null || !float.TryParse(parts[2], out x) || !float.TryParse(parts[3], out z))
+                {
+                    arg.ReplyWith("Player not found or coordinates invalid.");
+                    return;
+                }
+                var pos = new Vector3(x, 0f, z);
+                pos.y = TerrainMeta.HeightMap.GetHeight(pos) + 1.5f;
+                player.Teleport(pos);
+                arg.ReplyWith($"Teleported {player.displayName} to ({x:0},{z:0}).");
+                return;
+            }
+            if (sub == "kill")
+            {
+                if (parts.Length != 3) { arg.ReplyWith("Usage: lastcircle.test kill <killerId> <victimId>"); return; }
+                var killer = FindOnlinePlayer(parts[1]);
+                var victim = FindOnlinePlayer(parts[2]);
+                if (killer == null || victim == null || killer == victim)
+                {
+                    arg.ReplyWith("Both players must be online and different.");
+                    return;
+                }
+                HandleZoneKill(killer, victim, true);
+                arg.ReplyWith($"Simulated zone kill: {killer.displayName} -> {victim.displayName}.");
+                return;
+            }
+            arg.ReplyWith("Unknown test subcommand: " + sub);
         }
 
         [ConsoleCommand("lastcircle.status")]
@@ -842,6 +997,7 @@ namespace Oxide.Plugins
                             state.SafeVignetteOffAt = DateTime.MinValue;
                             SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
                             PrintToChat($"<color=#ffbd59>Last Circle:</color> {player.displayName} is entering the PvP zone.");
+                            Dbg($"grace started: {player.displayName} ({state.LastCountdownSec}s)");
                         }
                         else
                         {
@@ -853,6 +1009,7 @@ namespace Oxide.Plugins
                             SendToast(player, 1, "You entered the PvP zone - PvP is active!");
                             if (_config.PvpSoundEnabled)
                                 SendPvpSound(player);
+                            Dbg($"entered PvP (no grace): {player.displayName}");
                         }
                     }
                     else
@@ -867,6 +1024,7 @@ namespace Oxide.Plugins
                         SendToast(player, 0, "You left the PvP zone - you are safe.");
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
+                        Dbg($"left PvP zone: {player.displayName}");
                     }
                 }
                 else if (inside && !state.Active)
@@ -881,6 +1039,7 @@ namespace Oxide.Plugins
                         SendToast(player, 1, "PvP is now active!");
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
+                        Dbg($"PvP active after grace: {player.displayName}");
                     }
                     else
                     {
@@ -894,7 +1053,10 @@ namespace Oxide.Plugins
                 }
 
                 if (!inside && !state.HasGraceAvailable && (now - state.OutsideSince).TotalSeconds >= _config.PvpGraceRearmSeconds)
+                {
                     state.HasGraceAvailable = true;
+                    Dbg($"grace re-armed: {player.displayName}");
+                }
                 if (state.Active && state.VignetteOffAt != DateTime.MinValue && now >= state.VignetteOffAt)
                 {
                     state.VignetteOffAt = DateTime.MinValue;
@@ -999,14 +1161,24 @@ namespace Oxide.Plugins
             {
                 Image = { Color = "0.05 0.05 0.05 0.6", BlocksRaycast = false },
                 RectTransform = { AnchorMin = "0.22 0.82", AnchorMax = "0.78 0.90" }
-            }, "Hud", BannerName);
+            }, "Overlay", BannerName);
             ui.Add(new CuiLabel
             {
                 Text = { BlocksRaycast = false, Text = $"<color={color}>{text}</color>", FontSize = 22, Align = TextAnchor.MiddleCenter, Color = "1 1 1 1" },
                 RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
             }, BannerName);
             CuiHelper.AddUi(player, ui);
-            timer.Once(3.2f, () => { if (player != null && player.IsConnected) CuiHelper.DestroyUi(player, BannerName); });
+            Dbg($"banner shown to {player.displayName}: {text}");
+            int seq;
+            _bannerSeq.TryGetValue(player.userID, out seq);
+            seq++;
+            _bannerSeq[player.userID] = seq;
+            timer.Once(_config.BannerSeconds, () =>
+            {
+                int current;
+                if (player != null && player.IsConnected && _bannerSeq.TryGetValue(player.userID, out current) && current == seq)
+                    CuiHelper.DestroyUi(player, BannerName);
+            });
         }
 
         private void PlaySoundTo(BasePlayer player, string effectName)
@@ -1288,6 +1460,25 @@ namespace Oxide.Plugins
             if (_pvpState.TryGetValue(player.userID, out victimPvp) && victimPvp.Inside && victimPvp.Active &&
                 killer != null && killer != player && !killer.IsNpc)
             {
+                HandleZoneKill(killer, player, false);
+            }
+            var team = GetTeam(player);
+            if (team.RespawnsDisabled)
+            {
+                player.ChatMessage("You are eliminated and cannot respawn.");
+                CheckWinner();
+            }
+        }
+
+        private void HandleZoneKill(BasePlayer killer, BasePlayer victim, bool ignoreZone)
+        {
+            if (killer == null || victim == null || killer == victim || killer.IsNpc)
+                return;
+            PvpState victimPvp;
+            var inZone = _pvpState.TryGetValue(victim.userID, out victimPvp) && victimPvp.Inside && victimPvp.Active;
+            if (!inZone && !ignoreZone)
+                return;
+            {
                 int streak;
                 _killStreaks.TryGetValue(killer.userID, out streak);
                 streak++;
@@ -1295,11 +1486,11 @@ namespace Oxide.Plugins
                 if (!_firstBloodAnnounced)
                 {
                     _firstBloodAnnounced = true;
-                    Announce($"FIRST BLOOD — {killer.displayName} killed {player.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
+                    Announce($"FIRST BLOOD — {killer.displayName} killed {victim.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
                 }
                 else
                 {
-                    PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {player.displayName} in the PvP zone. Kill streak: {streak}.");
+                    PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {victim.displayName} in the PvP zone. Kill streak: {streak}.");
                 }
                 if (streak == 5 || streak == 10)
                     Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
@@ -1319,12 +1510,7 @@ namespace Oxide.Plugins
                     Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
                 else if (multi >= 2)
                     AnnounceTo(killer, MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
-            }
-            var team = GetTeam(player);
-            if (team.RespawnsDisabled)
-            {
-                player.ChatMessage("You are eliminated and cannot respawn.");
-                CheckWinner();
+                Dbg($"zone kill killer={killer.displayName} victim={victim.displayName} streak={streak} multi={multi} ignoreZone={ignoreZone}");
             }
         }
 
@@ -1421,6 +1607,19 @@ namespace Oxide.Plugins
             if (args != null && args.Length > 0 && args[0].Equals("tc", StringComparison.OrdinalIgnoreCase))
             {
                 SetMainTcFromAim(player);
+                return;
+            }
+
+            if (args != null && args.Length > 0 && args[0].Equals("debug", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!player.IsAdmin)
+                {
+                    player.ChatMessage("Only admins can use /lastcircle debug.");
+                    return;
+                }
+                Puts(BuildDebugDump());
+                player.ConsoleMessage(BuildDebugDump());
+                player.ChatMessage("Last Circle debug dump written to the server log and the client console (F1).");
                 return;
             }
 
