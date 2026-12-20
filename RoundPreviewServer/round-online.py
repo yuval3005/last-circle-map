@@ -90,7 +90,7 @@ def prepare_warzone(version=2):
                 or any(isinstance(position.get(axis), bool) or not isinstance(position.get(axis), (int, float))
                        or not math.isfinite(position[axis]) for axis in ("x", "y", "z"))
                 or position["x"] ** 2 + position["z"] ** 2 > 250 ** 2
-                or not 0 <= position["y"] <= 7
+                or not 0 <= position["y"] <= (10 if version == 4 else 7)
                 or isinstance(rotation, bool) or not isinstance(rotation, (int, float))
                 or not math.isfinite(rotation) or not 0 <= rotation < 360
                 or isinstance(building_id, bool) or not isinstance(building_id, int)

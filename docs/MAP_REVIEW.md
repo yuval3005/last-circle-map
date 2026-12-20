@@ -5,6 +5,8 @@ Measured from `RoundMap/WarzoneV3/lastcircle-warzone-v3.map` (map v10),
 `RoundMap/Program.cs`. Full prefab inventory: `docs/map-inventory-v3.csv` (302 distinct prefab ids).
 Map images: `docs/img/map-v3-audit.png`, `docs/img/map-v3-centre.png`.
 
+**Status: superseded by Warzone V4 (see `docs/MAP_V4.md`) — built from the proposal below.**
+
 **Verdict:** the macro idea works — an elevated circular arena in the middle of a 6 km map that the
 circle swallows day by day, with players spawning on its rim. The detail design does **not** fit yet:
 V3 is a native procedural island with a 500 m flat pancake carved into it and 12 randomly placed
@@ -23,7 +25,7 @@ or town.
 | Mean height by ring | 0–260 m: 95.3 · 340–500: 44.9 · 500–1080: 41.1 · 1080–2160: 33.3 · 2160–3240: −1.7 |
 | Max height by ring | 260–400: 119.7 · 400–600: 110.6 · 600–800: 120.9 · **800–1000: 166.1** · 1000–1300: 163.5 |
 | Land inside R | 200 m: 100 % · 1080 m: 100 % · 2160 m: 98.7 % · 3240 m: 73.4 % · 4320 m: 64.3 % |
-| Spawn band (r 203–215) | flat 95.3 m, 100 % land |
+| Spawn band (V3) | r 265–524 m: `gap 0.015 × 4320 = 65 m`, `width 0.06 × 4320 = 259 m` → spawns land on the mesa skirt and outer terrain, not on the flat top |
 
 What this means:
 - The plateau **is** the elevation feature the friend liked: +50 m above the surrounding land, the
@@ -92,7 +94,7 @@ What this means:
 
 **Fits:**
 - Elevated centre (+50 m) is real and visible from most of the inner map.
-- Spawn band sits on flat ground at the PvP circle rim → the "go in or run" start works mechanically.
+- Spawn band is just outside the PvP circle → the "go in or run" start works mechanically (but in V3 the band is 265–524 m because the fractions multiply `_mapRadius`, not the radius — V4 changes the fractions so the band is 203–230 m on the flat top).
 - The 4-day radius schedule spans the whole island through Day 2 (98.7 % land inside 2160 m).
 - Tower site is clear; 12 buildings give the town enough anchors for loot.
 

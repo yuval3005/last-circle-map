@@ -85,3 +85,4 @@ concentration alone does not break that — it enlarges the prize for the outsid
 | 16 | Centre tower | 3 storeys, sealed roof, top floor windows, indestructible blocks + Armada crate, only 3 locked metal doors (×3 HP) breakable; Armada cache = minigun, 1000 rifle ammo, heavy plate set, 2 syringes; door breach + Armada claim raise server-wide announcements |
 | 17 | Vehicle lock | flying vehicles suppressed until Day 2 (`VehicleSpawnUnlockDay` 2); boats/cars/horses unaffected |
 | 18 | Announcer / show layer | done — centered CUI banner (3.2 s) + colored chat + sound sting; `AnnouncementsEnabled`; events, thresholds and limitations in `docs/ANNOUNCER.md` |
+| 19 | Warzone V4 map | done — terraced 95 m plateau with 6 gate ramps, plaza + ring/radial streets, 24 designed buildings, 48 crates, curated monuments, 3120 m play radius (days 1000/1700/2300/3120); `docs/MAP_V4.md` |

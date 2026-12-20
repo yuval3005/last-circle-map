@@ -2,7 +2,7 @@
 
 A Rust/Carbon survival battle-royale prototype: start together near a dangerous central town, loot or escape, build outside the PvP circle, and survive as it expands over four match days. In the final phase, destroying a team's designated main Tool Cupboard (TC) removes its respawns; the last surviving player/team wins.
 
-This repository contains the complete project-owned source, launchers, clean configuration, generated maps, and procedural source maps. **Warzone V3 is the current map.** Rust Dedicated Server, SteamCMD, and Carbon binaries are installed from their official sources, not redistributed here. Private saves, account IDs, admin lists, logs, and backups are intentionally excluded.
+This repository contains the complete project-owned source, launchers, clean configuration, generated maps, and procedural source maps. **Warzone V4 is the current map.** Rust Dedicated Server, SteamCMD, and Carbon binaries are installed from their official sources, not redistributed here. Private saves, account IDs, admin lists, logs, and backups are intentionally excluded.
 
 ## Quick start: Windows
 
@@ -16,10 +16,10 @@ This repository contains the complete project-owned source, launchers, clean con
    ```
 
 3. Setup downloads SteamCMD, anonymously installs Rust Dedicated Server (Steam app **258550**) into `RoundPreviewServer`, installs the official Carbon **Windows production release**, and copies the clean mode config and map metadata. Allow several GB of disk space and time for the server download. It does **not** launch a server or change your firewall/router.
-4. Run `RoundPreviewServer\start-round-warzone-v3-online.bat`. Paste this exact map URL when prompted:
+4. Run `RoundPreviewServer\start-round-warzone-v4-online.bat`. Paste this exact map URL when prompted:
 
    ```text
-   https://github.com/yuval3005/last-circle-map/releases/download/preview-1/lastcircle-warzone-v3.map?download=1
+   https://github.com/yuval3005/last-circle-map/releases/download/preview-2/lastcircle-warzone-v4.map?download=1
    ```
 
 5. Enter your own and each invited player's 17-digit SteamID64, comma-separated. Obtain IDs privately from their owners; never commit the list. EAC and Steam authentication remain enabled.
@@ -27,7 +27,7 @@ This repository contains the complete project-owned source, launchers, clean con
 7. Connect locally using Rust's F1 console: `client.connect 127.0.0.1:28035`.
 8. For a fresh round, enter `lastcircle.reset confirm` in the **server console**. Stop cleanly with `server.save`, then `quit`.
 
-The initial 6,000m-map load can take several minutes. Do not start a duplicate instance. Setup refuses an existing Rust installation or occupied game port rather than overwriting a running server. `setup.ps1 -ValidateOnly` checks the packaged files, matching plugins, V3 checksum, metadata, and Python without installing anything.
+The initial 6,000m-map load can take several minutes. Do not start a duplicate instance. Setup refuses an existing Rust installation or occupied game port rather than overwriting a running server. `setup.ps1 -ValidateOnly` checks the packaged files, matching plugins, V4 map checksum, metadata, and Python without installing anything.
 
 If setup fails after partially installing Rust, inspect its error before retrying. For manual installation or updates, use SteamCMD with `+force_install_dir "<absolute path to RoundPreviewServer>" +login anonymous +app_update 258550 validate +quit`, then extract the official [Carbon Windows production archive](https://github.com/CarbonCommunity/Carbon/releases/tag/production_build) into that same server directory while it is stopped. Restore the three project plugins and copy `config\LastCircle.json` only for a **fresh** configuration; do not overwrite customized settings or match data.
 
@@ -80,11 +80,12 @@ The clock persists in `carbon\data\LastCircle.json` and advances while offline. 
 
 | Map | Repository file | Purpose |
 | --- | --- | --- |
-| **Warzone V3** | [RoundMap/WarzoneV3/lastcircle-warzone-v3.map](RoundMap/WarzoneV3/lastcircle-warzone-v3.map) | Current native 6,000m world, compact 500m central town |
+| **Warzone V4** | [RoundMap/WarzoneV4/lastcircle-warzone-v4.map](RoundMap/WarzoneV4/lastcircle-warzone-v4.map) | Current: native 6,000m world, designed terraced plateau + 24-building town, 3120m play radius (see [docs/MAP_V4.md](docs/MAP_V4.md)) |
+| Warzone V3 | [RoundMap/WarzoneV3/lastcircle-warzone-v3.map](RoundMap/WarzoneV3/lastcircle-warzone-v3.map) | Previous native 6,000m world, compact 500m central town |
 | Warzone V2 | [RoundMap/WarzoneV2/lastcircle-warzone-v2.map](RoundMap/WarzoneV2/lastcircle-warzone-v2.map) | Previous stretched-terrain experiment |
 | Native Town V1 | [RoundMap/lastcircle-town-v1.map](RoundMap/lastcircle-town-v1.map) | Earlier 800m center |
 | Original preview | [RoundMap/lastcircle-preview.map](RoundMap/lastcircle-preview.map) | Runtime-built ruins |
-| Native 6,000m source | [RoundMap/NativeSource6000/](RoundMap/NativeSource6000/) | Unmodified procedural source for V3, seed 884422 |
+| Native 6,000m source | [RoundMap/NativeSource6000/](RoundMap/NativeSource6000/) | Unmodified procedural source for V3/V4, seed 884422 |
 | Native 4,250m source | [RoundMap/NativeSource4250/](RoundMap/NativeSource4250/) | Source for earlier generators |
 
 The four playable maps are also available as separate [GitHub release assets](https://github.com/yuval3005/last-circle-map/releases/tag/preview-1). Use an HTTPS **release download URL**, not a GitHub file-view URL, for multiplayer. Keep each map's matching metadata and arena version together.
@@ -92,6 +93,14 @@ The four playable maps are also available as separate [GitHub release assets](ht
 V3 preserves the approved 12-building layout, 300 cover/wreckage pieces, and 450 bushes. It fixes the central gas station's height, retains all five native river paths and original-sized exterior underground openings, and relocates loot off escape roads into/around buildings. It does not stretch the original terrain or native building meshes.
 
 There are 48 managed loot sites: eight elite, eight equipment/ammunition, eight medical, eight food, and sixteen basic. Twenty-one sites use authored gas-station/supermarket/warehouse locations; the remainder surround apartments and portacabins. Ten sites are raised. Destroyed crates are replaced on five-minute checks; existing crates are not refilled in place.
+
+V4 changes the centre: terraced 95 m plateau (shelves at 89 m and 78 m) with six gate ramps, a clear 42 m plaza around the tower, a ring street + six radial streets, six anchor buildings in six sectors plus 18 portacabin blocks (24 buildings), 48 loot sites (6 plaza crates, sorted by radius), 300 designed cover props and 450 bushes; 45 filler monuments removed from the inner 3120 m; play radius 3120 m with day ends at 1000 / 1700 / 2300 / 3120 m. Details: [docs/MAP_V4.md](docs/MAP_V4.md).
+
+V4 SHA-256:
+
+```text
+39D8241A47149583343D9DE777B467A1C755007474086446F7638A3ED08F422F
+```
 
 V3 SHA-256:
 
@@ -106,7 +115,7 @@ V3 SHA-256:
 - [MapTools/](MapTools/): read-only version-10 map inspector.
 - [RoundPreviewServer/](RoundPreviewServer/): runnable launchers and matching deployed plugin sources.
 - [config/LastCircle.json](config/LastCircle.json): clean V3 defaults, not private live data.
-- [docs/](docs/): [BALANCE.md](docs/BALANCE.md) (safe-zone/PvP balance, shipped status), [ANNOUNCER.md](docs/ANNOUNCER.md) (show layer events, multi-kill ladder, limitations), [PVP_FEEDBACK.md](docs/PVP_FEEDBACK.md) (grace, toasts, vignettes), [CUSTOM_AUDIO.md](docs/CUSTOM_AUDIO.md) (voice-line bundle investigation), [MAP_REVIEW.md](docs/MAP_REVIEW.md) (V3 map audit vs the game design + V4 proposal) with [map-inventory-v3.csv](docs/map-inventory-v3.csv) and `docs/img/map-v3-*.png`.
+- [docs/](docs/): [BALANCE.md](docs/BALANCE.md) (safe-zone/PvP balance, shipped status), [ANNOUNCER.md](docs/ANNOUNCER.md) (show layer events, multi-kill ladder, limitations), [PVP_FEEDBACK.md](docs/PVP_FEEDBACK.md) (grace, toasts, vignettes), [CUSTOM_AUDIO.md](docs/CUSTOM_AUDIO.md) (voice-line bundle investigation), [MAP_REVIEW.md](docs/MAP_REVIEW.md) (V3 map audit vs the game design + V4 proposal) with [map-inventory-v3.csv](docs/map-inventory-v3.csv) and `docs/img/map-v3-*.png`, [MAP_V4.md](docs/MAP_V4.md) (V4 changes, config, verification).
 - [setup.ps1](setup.ps1): fresh Windows installation from official distributions.
 
 No NuGet packages are needed by the map tools; they reference the installed Rust `LZ4.dll`. With .NET 9 and the server installed:
@@ -117,9 +126,10 @@ dotnet build .\MapTools\MapInspect.csproj
 dotnet run --project .\MapTools\MapInspect.csproj -- .\RoundMap\WarzoneV3\lastcircle-warzone-v3.map
 New-Item -ItemType Directory -Path .\RoundMap\WarzoneV3New
 dotnet run --project .\RoundMap\RoundMap.csproj -- .\RoundMap\NativeSource6000\proceduralmap.6000.884422.291.map .\RoundMap\WarzoneV3New\lastcircle-warzone-v3.map --warzone-v3
+dotnet run --project .\RoundMap\RoundMap.csproj -- .\RoundMap\NativeSource6000\proceduralmap.6000.884422.291.map .\RoundMap\WarzoneV4New\lastcircle-warzone-v4.map --warzone-v4
 ```
 
-Use a fresh output folder and the required map filename; the generator refuses overwrites. V3 requires the native 6,000m source. Earlier modes use the included 4,250m source and `--town` or `--warzone`. Upload regenerated maps under a new release/version and update matching metadata before deployment; do not replace the published map under a running server.
+Use a fresh output folder and the required map filename; the generator refuses overwrites. V3/V4 require the native 6,000m source. Earlier modes use the included 4,250m source and `--town` or `--warzone`. Upload regenerated maps under a new release/version and update matching metadata before deployment; do not replace the published map under a running server.
 
 Carbon compiles plugins at server startup. Optional compile-check projects use Carbon's generated `RoundPreviewServer\Carbon.targets` after Carbon has initialized; `CarbonTargetsPath` can point to an existing SDK targets file. The map-tool `LZ4AssemblyPath` property can similarly point to another installed Rust assembly.
 
@@ -129,11 +139,11 @@ Run the portable launcher regression tests without downloading server binaries:
 python -m unittest discover -s tests -v
 ```
 
-The V3 launcher refuses preparation while UDP 28035 is occupied, preserves existing four-day/night settings, and changes only the opening-radius fraction. The legacy launchers remain for compatibility; `start-round-town-preview.bat` and `start-round-preview.bat` are local-only. The Tailscale/no-EAC launcher is an experimental private compatibility test, not a production recommendation.
+The V3/V4 launchers refuse preparation while UDP 28035 is occupied, preserves existing four-day/night settings, and changes only the opening-radius fraction. The legacy launchers remain for compatibility; `start-round-town-preview.bat` and `start-round-preview.bat` are local-only. The Tailscale/no-EAC launcher is an experimental private compatibility test, not a production recommendation.
 
 ## Validation and limitations
 
-V3 was loaded by the actual Rust/Carbon engine: 48 crates, 10 raised sites, zero building-collider overlaps, and a gas-station root 3m below terrain. Generator, arena, launcher, and timer regression checks passed. The deployed preview's download/cache checksums, fresh save, 75-slot query response, and Day 1 reset were verified.
+V3 was loaded by the actual Rust/Carbon engine: 48 crates, 10 raised sites, zero building-collider overlaps, and a gas-station root 3m below terrain. Generator, arena, launcher, and timer regression checks passed. The deployed preview's download/cache checksums, fresh save, 75-slot query response, and Day 1 reset were verified. V4 loaded in the same engine: 24 building sites, 48 crates, 45-piece centre tower, no exceptions; `lastcircle.reset confirm` returned Day 1 at 201 m radius.
 
 This is a prototype, not a production-ready 75-player server. Client-rendered river water, monument/interior access, HUD scale, multiplayer elimination/respawns, loot balance, client FPS, and server tick rate still need in-game/load testing. A new Rust or Carbon update may require source changes or map regeneration. No private server state is published.
 

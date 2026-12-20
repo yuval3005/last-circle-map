@@ -4,14 +4,14 @@ param([switch]$ValidateOnly)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $server = Join-Path $root 'RoundPreviewServer'
-$map = Join-Path $root 'RoundMap\WarzoneV3\lastcircle-warzone-v3.map'
-$expectedHash = '3E4E0D89FEE1F938E01947EC40DB4BE8F41A15D8DAD0E44DC5BF25F350710753'
+$map = Join-Path $root 'RoundMap\WarzoneV4\lastcircle-warzone-v4.map'
+$expectedHash = '39D8241A47149583343D9DE777B467A1C755007474086446F7638A3ED08F422F'
 
 foreach ($file in @(
     'config\LastCircle.json',
     'LastCircleDev\LastCircle.cs',
     'RoundMap\LastCircleArena.cs',
-    'RoundMap\WarzoneV3\LastCircleWarzoneV3.json',
+    'RoundMap\WarzoneV4\LastCircleWarzoneV4.json',
     'RoundPreviewServer\carbon\plugins\LastCircle.cs',
     'RoundPreviewServer\carbon\plugins\LastCircleAccess.cs',
     'RoundPreviewServer\carbon\plugins\LastCircleArena.cs',
@@ -22,7 +22,7 @@ foreach ($file in @(
     }
 }
 if ((Get-FileHash -LiteralPath $map -Algorithm SHA256).Hash -ne $expectedHash) {
-    throw 'V3 map checksum mismatch; download or clone the complete repository again.'
+    throw 'V4 map checksum mismatch; download or clone the complete repository again.'
 }
 foreach ($pair in @(
     @('LastCircleDev\LastCircle.cs', 'RoundPreviewServer\carbon\plugins\LastCircle.cs'),
@@ -33,14 +33,14 @@ foreach ($pair in @(
         throw "Published plugin copies differ: $($pair[0])"
     }
 }
-$loot = Get-Content -LiteralPath (Join-Path $root 'RoundMap\WarzoneV3\LastCircleWarzoneV3.json') -Raw | ConvertFrom-Json
-if ($loot.MapName -ne 'lastcircle-warzone-v3.map' -or $loot.WorldSize -ne 6000 -or $loot.Crates.Count -ne 48) {
-    throw 'V3 loot metadata does not match the map.'
+$loot = Get-Content -LiteralPath (Join-Path $root 'RoundMap\WarzoneV4\LastCircleWarzoneV4.json') -Raw | ConvertFrom-Json
+if ($loot.MapName -ne 'lastcircle-warzone-v4.map' -or $loot.WorldSize -ne 6000 -or $loot.Crates.Count -ne 48 -or $loot.BuildingCount -ne 24) {
+    throw 'V4 loot metadata does not match the map.'
 }
 $null = Get-Command python -ErrorAction Stop
 & python -c 'import sys; assert sys.version_info >= (3, 10), "Python 3.10 or newer is required"'
 if ($LASTEXITCODE -ne 0) { throw 'Python validation failed.' }
-Write-Output 'Project files, matching plugins, V3 map checksum, loot metadata, and Python verified.'
+Write-Output 'Project files, matching plugins, V4 map checksum, loot metadata, and Python verified.'
 if ($ValidateOnly) { return }
 
 if (Test-Path -LiteralPath (Join-Path $server 'RustDedicated.exe')) {
@@ -85,7 +85,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'LastCircleDev\LastCircle.cs') -Destination (Join-Path $server 'carbon\plugins\LastCircle.cs')
     Copy-Item -LiteralPath (Join-Path $root 'RoundMap\LastCircleArena.cs') -Destination (Join-Path $server 'carbon\plugins\LastCircleArena.cs')
     Copy-Item -LiteralPath (Join-Path $root 'config\LastCircle.json') -Destination (Join-Path $server 'carbon\configs\LastCircle.json')
-    foreach ($version in @(2, 3)) {
+    foreach ($version in @(2, 3, 4)) {
         Copy-Item -LiteralPath (Join-Path $root "RoundMap\WarzoneV$version\LastCircleWarzoneV$version.json") -Destination (Join-Path $server "carbon\data\LastCircleWarzoneV$version.json")
     }
     Copy-Item -LiteralPath (Join-Path $root 'RoundMap\LastCircleNativeTown.json') -Destination (Join-Path $server 'carbon\data\LastCircleNativeTown.json')
@@ -93,7 +93,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $root "RoundMap\$name") -Destination (Join-Path $server "maps\$name")
     }
     Write-Output 'Rust and Carbon installed. No server was started and no firewall/router settings were changed.'
-    Write-Output 'Run RoundPreviewServer\start-round-warzone-v3-online.bat and follow README.md.'
+    Write-Output 'Run RoundPreviewServer\start-round-warzone-v4-online.bat and follow README.md.'
 }
 finally {
     $guard.Dispose()

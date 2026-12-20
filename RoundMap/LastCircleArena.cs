@@ -128,7 +128,7 @@ namespace Oxide.Plugins
                 var position = data.Crates[i];
                 if (float.IsNaN(position.x) || float.IsInfinity(position.x) || float.IsNaN(position.z) ||
                     float.IsInfinity(position.z) || float.IsNaN(position.y) || float.IsInfinity(position.y) ||
-                    (corrected || v4 ? position.y < 0f || position.y > 7f : position.y != 0f) ||
+                    (corrected ? position.y < 0f || position.y > 7f : v4 ? position.y < 0f || position.y > 10f : position.y != 0f) ||
                     position.x * position.x + position.z * position.z > (warzone ? 250f * 250f : 400f * 400f))
                     throw new InvalidOperationException($"Native town crate {i} has an invalid position.");
                 if ((corrected || v4) && (float.IsNaN(data.CrateRotations[i]) || float.IsInfinity(data.CrateRotations[i]) ||
