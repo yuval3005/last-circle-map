@@ -29,7 +29,6 @@ namespace Oxide.Plugins
         private Timer _zoneStateTimer;
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, bool> _pvpState = new Dictionary<ulong, bool>();
-        private readonly HashSet<ulong> _vignettePending = new HashSet<ulong>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
@@ -65,7 +64,6 @@ namespace Oxide.Plugins
             public bool PvpToastEnabled = true;
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
-            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette-v3.png";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
@@ -144,7 +142,6 @@ namespace Oxide.Plugins
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
                 _zoneMarker.Kill();
             _pvpState.Clear();
-            _vignettePending.Clear();
             foreach (var player in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(player, HudName);
@@ -180,8 +177,6 @@ namespace Oxide.Plugins
                 (_config.FireRingSpacingMetres <= 0f || _config.FireRingMaxPoints < 8 || _config.FireRingIntervalSeconds <= 0f ||
                  string.IsNullOrWhiteSpace(_config.FireRingEffect) || _config.FireRingScale <= 0f))
                 throw new InvalidOperationException("Fire ring spacing, interval and scale must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
-            if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
-                throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpVignetteOpacity < 0f || _config.PvpVignetteOpacity > 1f)
                 throw new InvalidOperationException("PvpVignetteOpacity must be between 0 and 1.");
             if (_config.ZoneSphereEnabled && string.IsNullOrWhiteSpace(_config.ZoneSpherePrefab))
@@ -458,16 +453,8 @@ namespace Oxide.Plugins
                 bool previous;
                 if (!_pvpState.TryGetValue(player.userID, out previous))
                 {
-                    // First sight: create the vignette element at alpha 0 so the image downloads
-                    // unseen; the real state is applied one tick later.
                     _pvpState[player.userID] = inside;
-                    _vignettePending.Add(player.userID);
-                    SetVignette(player, false);
-                    continue;
-                }
-                if (_vignettePending.Remove(player.userID))
-                {
-                    SetVignette(player, previous);
+                    SetVignette(player, inside);
                     continue;
                 }
                 if (previous == inside)
@@ -487,22 +474,43 @@ namespace Oxide.Plugins
 
         private void SetVignette(BasePlayer player, bool show)
         {
-            if (!_config.PvpVignetteEnabled || string.IsNullOrEmpty(_config.PvpVignetteUrl))
+            if (!_config.PvpVignetteEnabled)
                 return;
             CuiHelper.DestroyUi(player, VignetteName);
-            var alpha = show ? Mathf.Clamp01(_config.PvpVignetteOpacity) : 0f;
+            if (!show)
+                return;
+            var opacity = Mathf.Clamp01(_config.PvpVignetteOpacity);
             var ui = new CuiElementContainer();
-            ui.Add(new CuiElement
+            ui.Add(new CuiPanel
             {
-                Name = VignetteName,
-                Parent = "Overlay",
-                Components =
-                {
-                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 " + alpha.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) },
-                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
-                }
-            });
+                Image = { Color = "0 0 0 0" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+            }, "Overlay", VignetteName);
+            // Stepped red edge bands drawn with pure CUI panels - no image download, so no
+            // black flash while a texture would be loading.
+            var thickness = new[] { 0.030f, 0.055f, 0.080f, 0.105f };
+            var alphas = new[] { 0.10f, 0.08f, 0.06f, 0.04f };
+            for (var i = 0; i < thickness.Length; i++)
+            {
+                var t = thickness[i];
+                var ts = t.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                var inv = (1f - t).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                var color = "0.86 0.07 0.04 " + (alphas[i] * opacity).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                AddVignetteBand(ui, "0 " + inv, "1 1", color);
+                AddVignetteBand(ui, "0 0", "1 " + ts, color);
+                AddVignetteBand(ui, "0 0", ts + " 1", color);
+                AddVignetteBand(ui, inv + " 0", "1 1", color);
+            }
             CuiHelper.AddUi(player, ui);
+        }
+
+        private void AddVignetteBand(CuiElementContainer ui, string anchorMin, string anchorMax, string color)
+        {
+            ui.Add(new CuiPanel
+            {
+                Image = { Color = color },
+                RectTransform = { AnchorMin = anchorMin, AnchorMax = anchorMax }
+            }, VignetteName);
         }
 
         private void ShowHud(BasePlayer player, Phase phase)
