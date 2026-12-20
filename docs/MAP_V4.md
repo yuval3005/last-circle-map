@@ -3,6 +3,7 @@
 Generated from `RoundMap/NativeSource6000/proceduralmap.6000.884422.291.map` with
 `dotnet run --project RoundMap.csproj -- <source> RoundMap/WarzoneV4/lastcircle-warzone-v4.map --warzone-v4`.
 Source of truth: `RoundMap/WarzoneV4Layout.cs`, `RoundMap/Program.cs` (`--warzone-v4`).
+Renders: `docs/img/map-v4-audit.png`, `docs/img/map-v4-centre.png`.
 
 ## Terrain
 
