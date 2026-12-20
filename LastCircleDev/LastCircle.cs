@@ -1464,7 +1464,10 @@ namespace Oxide.Plugins
             if (animal != null && IsDangerousAnimal(animal))
             {
                 if (IsInside(animal.transform.position, GetPhase().Radius))
+                {
+                    Dbg($"dangerous animal killed in circle: {animal.ShortPrefabName}");
                     NextTick(() => { if (animal != null && !animal.IsDestroyed) animal.Kill(); });
+                }
                 return;
             }
             if (_config.VehicleSpawnUnlockDay <= 0)
@@ -1472,7 +1475,10 @@ namespace Oxide.Plugins
             if (entity is Minicopter || entity is ScrapTransportHelicopter || entity is AttackHelicopter || entity is HotAirBalloon)
             {
                 if (GetPhase().Day < _config.VehicleSpawnUnlockDay)
+                {
+                    Dbg($"vehicle killed before day {_config.VehicleSpawnUnlockDay}: {entity.ShortPrefabName}");
                     NextTick(() => { if (entity != null && !entity.IsDestroyed) entity.Kill(); });
+                }
             }
         }
 
