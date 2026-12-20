@@ -43,14 +43,14 @@ Tier by index (set in `LastCircleArena.RefreshCrates` / `FillSupplies`):
 | 21 | desert_military_base_a | 110.9, 36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
 | 22 | desert_military_base_b | -110.9, 36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
 | 23 | desert_military_base_b | 110.9, -36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 24 | desert_military_base_d | -19.8, -119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 25 | desert_military_base_a | 19.8, 119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 26 | desert_military_base_c | -100.1, -73.4 | 124 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 27 | desert_military_base_a | 100.6, 74.2 | 125 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 28 | desert_military_base_c | -112.7, -57.0 | 126 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 29 | desert_military_base_a | 113.6, 57.2 | 127 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 30 | cabin_d | -142.0, -45.4 | 149 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 31 | cabin_a | 143.6, 45.5 | 151 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 24 | desert_military_base_d | -19.8, -119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 25 | desert_military_base_a | 19.8, 119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 26 | desert_military_base_c | -100.1, -73.4 | 124 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 27 | desert_military_base_a | 100.6, 74.2 | 125 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 28 | desert_military_base_c | -112.7, -57.0 | 126 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 29 | desert_military_base_a | 113.6, 57.2 | 127 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 30 | cabin_d | -142.0, -45.4 | 149 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 31 | cabin_a | 143.6, 45.5 | 151 | food | can.beans x2, chocolate x2, granolabar x2, can.tuna x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 32 | cabin_a | -110.9, 109.7 | 156 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 33 | cabin_d | 110.2, -111.1 | 156 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 34 | cabin_a | -32.7, -155.1 | 159 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |

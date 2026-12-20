@@ -898,7 +898,7 @@ namespace Oxide.Plugins
                 AddItem(inventory, "can.beans", 2);
                 AddItem(inventory, "chocolate", 2);
                 AddItem(inventory, "granolabar", 2);
-                AddItem(inventory, "water", 1);
+                AddItem(inventory, "can.tuna", 1);
                 AddItem(inventory, "scrap", 5);
             }
         }
