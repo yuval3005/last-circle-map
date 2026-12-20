@@ -249,7 +249,7 @@ internal sealed class WarzoneV4Layout : IArenaLayout
             var type = CoverTypes[(Props.Count + attempt) % CoverTypes.Length];
             if (!CanPlaceProp(x, z, type.Clearance))
                 continue;
-            Props.Add(new TownPrefab(type.Id, "Decor", x, z, 0f, type.Clearance));
+            Props.Add(new TownPrefab(type.Id, "Decor", x, z, RandYaw(x, z), type.Clearance));
             return;
         }
     }
@@ -288,7 +288,7 @@ internal sealed class WarzoneV4Layout : IArenaLayout
             float z = (float)(radius * Math.Sin(angle));
             if (!CanPlaceProp(x, z, 1.5f))
                 continue;
-            Props.Add(new TownPrefab(BushIds[placed % BushIds.Length], "Bush", x, z, 0f, 1.5f));
+            Props.Add(new TownPrefab(BushIds[placed % BushIds.Length], "Bush", x, z, RandYaw(x, z), 1.5f));
             placed++;
         }
         if (placed != 450)
@@ -412,6 +412,13 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         }
         if (placedClutter != 80)
             throw new InvalidOperationException($"Could not place 80 V4 plaza clutter props (got {placedClutter}).");
+    }
+
+    /// <summary>Deterministic yaw from position so repeated prefabs (wrecks, cover) do not all face the same way.</summary>
+    private static float RandYaw(float x, float z)
+    {
+        double h = Math.Sin(x * 12.9898 + z * 78.233) * 43758.5453;
+        return (float)((h - Math.Floor(h)) * 360.0);
     }
 
     private static float NormalizeDegrees(float degrees)

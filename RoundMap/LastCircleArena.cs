@@ -29,6 +29,15 @@ namespace Oxide.Plugins
         private const string TowerLight = "assets/bundled/prefabs/static/torchholder_on.static.prefab"; // always-lit wall torch
         private const string TowerDoorFrame = "assets/prefabs/building core/wall.doorway/wall.doorway.prefab"; // single-door doorway (has doorway-female sockets)
         private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
+        private const string Locker = "assets/prefabs/deployable/locker/locker.deployed.prefab";
+        private const string Bed = "assets/prefabs/deployable/bed/bed_deployed.prefab";
+        private const string Table = "assets/prefabs/deployable/table/table.deployed.prefab";
+        private const string Shelves = "assets/prefabs/deployable/shelves/shelves.prefab";
+        private const string WoodBox = "assets/prefabs/deployable/woodenbox/woodbox_deployed.prefab";
+        private const string Workbench3 = "assets/prefabs/deployable/tier 3 workbench/workbench3.deployed.prefab";
+        private const string ResearchTable = "assets/prefabs/deployable/research table/researchtable_deployed.prefab";
+        private const string RepairBench = "assets/prefabs/deployable/repair bench/repairbench_deployed.prefab";
+        private const string SamSitePrefab = "assets/prefabs/npc/sam_site_turret/sam_site_turret_deployed.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
         private static readonly Vector3[] CratePositions = CreateCratePositions();
         private static readonly string[] BushPrefabs = { Willow, Spicebush, SmallWillow, SmallSpicebush };
@@ -903,7 +912,94 @@ namespace Oxide.Plugins
             }
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
+            SpawnTowerFurniture();
+            SpawnTowerBenefits();
+            SpawnTowerSam();
             Puts($"Centre tower built: {_tower.Count} pieces.");
+        }
+
+        private readonly List<BaseEntity> _towerFurniture = new List<BaseEntity>();
+
+        private void SpawnTowerProp(string prefab, Vector3 position, float yaw)
+        {
+            var entity = GameManager.server.CreateEntity(prefab, position, Quaternion.Euler(0f, yaw, 0f));
+            if (entity == null) { PrintError($"Could not create tower prop {prefab}"); return; }
+            entity.enableSaving = false;
+            entity.Spawn();
+            _tower.Add(entity);
+            _towerFurniture.Add(entity);
+        }
+
+        // Military-style furniture on every storey (0..13): two pieces on the free corners, cycling
+        // locker / shelves / crate / table / bed. Corner shaft cells (stairs + arrival holes) are skipped.
+        private void SpawnTowerFurniture()
+        {
+            var y0 = TerrainMeta.HeightMap.GetHeight(Vector3.zero) + 0.3f;
+            var shaftA = new Vector2(3f, 3f);
+            var shaftB = new Vector2(-3f, -3f);
+            var shaftC = new Vector2(3f, -3f);
+            var corners = new[] { new Vector2(-3f, -3f), new Vector2(3f, -3f), new Vector2(3f, 3f), new Vector2(-3f, 3f) };
+            var furniture = new[] { Locker, Shelves, WoodBox, Table, Bed };
+            for (var level = 0; level < 14; level++)
+            {
+                var free = new List<Vector2>();
+                foreach (var c in corners)
+                {
+                    if (level <= 5 && c == shaftA) continue;
+                    if (level >= 6 && level <= 10 && c == shaftB) continue;
+                    if (level >= 11 && c == shaftC) continue;
+                    free.Add(c);
+                }
+                var picks = Math.Min(2, free.Count);
+                for (var i = 0; i < picks; i++)
+                {
+                    var c = free[(i + level) % free.Count];
+                    var prefab = furniture[(level * 2 + i) % furniture.Length];
+                    var px = c.x + Mathf.Sign(c.x) * 0.7f;
+                    var pz = c.y + Mathf.Sign(c.y) * 0.7f;
+                    SpawnTowerProp(prefab, new Vector3(px, y0 + level * 3f + 0.16f, pz), 90f * (level % 2) + i * 45f);
+                }
+            }
+        }
+
+        // Top-floor benefits: workbench 3, research table, repair bench (Armada crate stays in the middle).
+        private void SpawnTowerBenefits()
+        {
+            var y = TerrainMeta.HeightMap.GetHeight(Vector3.zero) + 0.3f + 14 * 3f + 0.16f;
+            SpawnTowerProp(Workbench3, new Vector3(-1.8f, y, -3.6f), 0f);
+            SpawnTowerProp(ResearchTable, new Vector3(-3.6f, y, 0.4f), 90f);
+            SpawnTowerProp(RepairBench, new Vector3(3.6f, y, 1.6f), 270f);
+        }
+
+        // Roof SAM site: powered flag + fully loaded with its own ammo type (protects the tower from helicopters).
+        private void SpawnTowerSam()
+        {
+            var y = TerrainMeta.HeightMap.GetHeight(Vector3.zero) + 0.3f + 15 * 3f + 0.05f;
+            var sam = GameManager.server.CreateEntity(SamSitePrefab, new Vector3(2.4f, y, 2.4f), Quaternion.Euler(0f, 45f, 0f)) as SamSite;
+            if (sam == null) { PrintError("Could not create the tower SAM site."); return; }
+            sam.enableSaving = false;
+            sam.Spawn();
+            sam.SetFlag(BaseEntity.Flags.Reserved8, true); // IsPowered() checks Reserved8 for a deployed (non-static) SAM
+            var inventory = sam.inventory;
+            var loaded = 0;
+            if (inventory != null && sam.ammoType != null)
+            {
+                var stack = Math.Max(1, sam.ammoType.stackable);
+                while (loaded < 24)
+                {
+                    var item = ItemManager.Create(sam.ammoType, Mathf.Min(stack, 24 - loaded));
+                    if (item == null) break;
+                    if (!item.MoveToContainer(inventory)) { item.Remove(); break; }
+                    loaded += item.amount;
+                }
+                Puts($"Tower SAM site: ammo={sam.ammoType.shortname} loaded={loaded}");
+            }
+            else
+            {
+                Puts($"Tower SAM site: inventory={(inventory != null)} ammoType={(sam.ammoType != null ? sam.ammoType.shortname : "null")}");
+            }
+            _tower.Add(sam);
+            _towerFurniture.Add(sam);
         }
 
         private void SpawnWindowBars(Vector3 position, float yaw)
@@ -942,6 +1038,7 @@ namespace Oxide.Plugins
             AddItem(inventory, "heavy.plate.jacket", 1);
             AddItem(inventory, "heavy.plate.pants", 1);
             AddItem(inventory, "syringe.medical", 2);
+            AddItem(inventory, "apple", 1);
             _tower.Add(crate);
             _towerBlocks.Add(crate);
             _armadaCrate = crate;
