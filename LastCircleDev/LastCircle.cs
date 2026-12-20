@@ -74,6 +74,7 @@ namespace Oxide.Plugins
             public float PvpVignetteHoldSeconds = 2f;
             public float PvpVignetteFadeSeconds = 0.75f;
             public float PvpSafeVignetteStrength = 0.5f;
+            public float PvpVignetteNightScale = 0.5f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
             public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=1";
             public bool ZoneSphereEnabled = false;
@@ -220,6 +221,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("PvpVignetteFadeSeconds must be positive.");
             if (_config.PvpSafeVignetteStrength < 0f || _config.PvpSafeVignetteStrength > 1f)
                 throw new InvalidOperationException("PvpSafeVignetteStrength must be between 0 and 1.");
+            if (_config.PvpVignetteNightScale < 0f || _config.PvpVignetteNightScale > 1f)
+                throw new InvalidOperationException("PvpVignetteNightScale must be between 0 and 1.");
             if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpGraceSeconds < 0f)
@@ -578,7 +581,6 @@ namespace Oxide.Plugins
                     }
                     else
                     {
-                        state.RedTarget = Mathf.Clamp01(1f - (float)(remaining / _config.PvpGraceSeconds));
                         var sec = Mathf.Max(1, Mathf.CeilToInt((float)remaining));
                         if (sec != state.LastCountdownSec)
                         {
@@ -605,13 +607,17 @@ namespace Oxide.Plugins
 
         private void TickVignetteFade()
         {
+            var now = DateTime.UtcNow;
             foreach (var player in BasePlayer.activePlayerList)
             {
                 if (player == null || player.IsNpc || !player.IsConnected)
                     continue;
                 PvpState state;
-                if (_pvpState.TryGetValue(player.userID, out state))
-                    ApplyVignetteFade(state, player, 0.033f);
+                if (!_pvpState.TryGetValue(player.userID, out state))
+                    continue;
+                if (state.Inside && !state.Active && state.GraceUntil != DateTime.MinValue && _config.PvpGraceSeconds > 0f)
+                    state.RedTarget = Mathf.Clamp01(1f - (float)((state.GraceUntil - now).TotalSeconds / _config.PvpGraceSeconds));
+                ApplyVignetteFade(state, player, 0.033f);
             }
         }
 
@@ -663,7 +669,8 @@ namespace Oxide.Plugins
                 return;
             // The element is created once (PreloadVignette) with the URL; every change is an
             // in-place update that only touches the color, so the texture is never re-downloaded.
-            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength);
+            var nightScale = GetPhase().IsNight ? _config.PvpVignetteNightScale : 1f;
+            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength) * nightScale;
             var ui = new CuiElementContainer();
             ui.Add(new CuiElement
             {
@@ -682,7 +689,8 @@ namespace Oxide.Plugins
         {
             if (!_config.PvpVignetteEnabled || string.IsNullOrWhiteSpace(_config.PvpSafeVignetteUrl))
                 return;
-            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength) * Mathf.Clamp01(_config.PvpSafeVignetteStrength);
+            var nightScale = GetPhase().IsNight ? _config.PvpVignetteNightScale : 1f;
+            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength) * Mathf.Clamp01(_config.PvpSafeVignetteStrength) * nightScale;
             var ui = new CuiElementContainer();
             ui.Add(new CuiElement
             {

@@ -31,6 +31,7 @@
   "PvpGraceRearmSeconds": 300.0,
   "PvpVignetteHoldSeconds": 2.0,
   "PvpSafeVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=1",
-  "PvpVignetteFadeSeconds": 0.75,
-  "PvpSafeVignetteStrength": 0.5
+  "PvpVignetteFadeSeconds": 1.2,
+  "PvpSafeVignetteStrength": 0.5,
+  "PvpVignetteNightScale": 0.5
 }
