@@ -431,8 +431,12 @@ internal sealed class WarzoneV4Layout : IArenaLayout
                 return GroundRing(18f, 0.01f);
             case 3903103539: // sphere_tank
                 return GroundRing(14f, 0.71f);
-            case 2148214341: // mining_quarry_a
-                return GroundRing(19f);
+            case 2148214341: // mining_quarry_a: r 19–25 is the rock rim; ringscan found walkable ground at r 29–30.
+                return new TownPoint[]
+                {
+                    new(-25.11f, 0f, -14.5f), new(-7.76f, 0f, -28.98f), new(25.11f, 0f, 14.5f), new(-14.5f, 0f, 25.11f),
+                    new(28.98f, 0f, -7.76f), new(-25.98f, 0f, 15f), new(-21.21f, 0f, -21.21f), new(15f, 0f, 25.98f)
+                };
             case 400079324: // radtown_1
                 return GroundRing(22f, 0.21f);
             case 3653679896: // water_well_a

@@ -25,30 +25,30 @@ Tier by index (set in `LastCircleArena.RefreshCrates` / `FillSupplies`):
 | 3 | plaza | 0.0, 38.0 | 38 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
 | 4 | plaza | 32.9, 19.0 | 38 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
 | 5 | plaza | -0.0, -38.0 | 38 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
-| 6 | water_well_a | 57.2, -35.4 | 67 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
-| 7 | water_well_a | 61.0, -30.6 | 68 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
-| 8 | sphere_tank | -58.4, 37.9 | 70 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 9 | satellite_dish | -0.0, 71.0 | 71 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 6 | mining_quarry_a | -48.1, -44.5 | 66 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
+| 7 | water_well_a | 57.2, -35.4 | 67 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
+| 8 | water_well_a | 61.0, -30.6 | 68 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 9 | sphere_tank | -58.4, 37.9 | 70 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
 | 10 | radtown_1 | 0.0, -71.0 | 71 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 11 | sphere_tank | -64.9, 29.4 | 71 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 12 | water_well_a | 67.0, -29.8 | 73 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 13 | satellite_dish | 12.7, 76.3 | 77 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 14 | radtown_1 | -15.6, -77.4 | 79 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 15 | water_well_a | 71.9, -33.5 | 79 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 16 | sphere_tank | -75.5, 28.0 | 81 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 17 | gas_station_1 | 68.4, 46.2 | 82 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 18 | satellite_dish | 18.0, 89.0 | 91 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 19 | sphere_tank | -84.0, 34.5 | 91 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 20 | radtown_1 | -22.0, -93.0 | 96 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 21 | mining_quarry_a | -72.2, -62.9 | 96 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 11 | satellite_dish | -0.0, 71.0 | 71 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 12 | sphere_tank | -64.9, 29.4 | 71 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 13 | water_well_a | 67.0, -29.8 | 73 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 14 | satellite_dish | 12.7, 76.3 | 77 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 15 | radtown_1 | -15.6, -77.4 | 79 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
+| 16 | water_well_a | 71.9, -33.5 | 79 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 17 | sphere_tank | -75.5, 28.0 | 81 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 18 | gas_station_1 | 68.4, 46.2 | 82 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 19 | satellite_dish | 18.0, 89.0 | 91 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 20 | sphere_tank | -84.0, 34.5 | 91 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 21 | radtown_1 | -22.0, -93.0 | 96 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
 | 22 | gas_station_1 | 84.6, 46.6 | 97 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 23 | mining_quarry_a | -93.5, -35.0 | 100 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 23 | mining_quarry_a | -98.3, -23.3 | 101 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
 | 24 | satellite_dish | 12.7, 101.7 | 103 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
 | 25 | gas_station_1 | 74.3, 74.0 | 105 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 26 | mining_quarry_a | -86.6, -61.0 | 106 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 27 | mining_quarry_a | -95.4, -49.4 | 107 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 28 | radtown_1 | -15.6, -108.6 | 110 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 29 | gas_station_1 | 84.4, 73.9 | 112 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 26 | mining_quarry_a | -77.1, -73.5 | 106 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 27 | radtown_1 | -15.6, -108.6 | 110 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 28 | gas_station_1 | 84.4, 73.9 | 112 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 29 | mining_quarry_a | -106.1, -44.5 | 115 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
 | 30 | cabin_d | -142.0, -45.4 | 149 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 31 | cabin_a | 143.6, 45.5 | 151 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 32 | cabin_a | -110.9, 109.7 | 156 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
@@ -72,8 +72,8 @@ Notes:
 - Indices 0–5 are the six open-plaza crates (r = 38 m, angles 30°+60°·k) — the only elite loot that
   does not require opening a tower door. They are deliberately in the open: looting them is a
   fight, not a chore.
-- Indices 6–7 are the two nearest anchor crates (water_well_a, r 67–68 m) — the first anchor you
-  pass walking in from the spawn band; a race for the first elite.
+- Indices 6–7 are the nearest anchor crates — mining_quarry_a (r 66 m) and water_well_a (r 67 m):
+  the first anchors you reach walking in from the spawn band; a race for the first elite.
 - Every anchor building holds 4 crates (gas_station_1, satellite_dish, sphere_tank,
   mining_quarry_a, radtown_1, water_well_a) — 24 anchor crates in all (r 67–123 m).
 - Every portacabin holds exactly 1 basic crate — 18 starter crates in the spawn band (r 148–223 m).

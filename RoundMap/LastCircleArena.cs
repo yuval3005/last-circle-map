@@ -539,6 +539,32 @@ namespace Oxide.Plugins
             arg.ReplyWith("monumentbounds written");
         }
 
+        [ConsoleCommand("lastcircle.ringscan")]
+        private void ConsoleRingScan(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 4) { arg.ReplyWith("Usage: lastcircle.ringscan <cx> <cz> <r0> <r1>"); return; }
+            float cx, cz, r0, r1;
+            if (!float.TryParse(arg.Args[0].ToString(), out cx) || !float.TryParse(arg.Args[1].ToString(), out cz) ||
+                !float.TryParse(arg.Args[2].ToString(), out r0) || !float.TryParse(arg.Args[3].ToString(), out r1)) { arg.ReplyWith("bad numbers"); return; }
+            for (var i = 0; i < 24; i++)
+            {
+                double ang = i * 15.0 * Math.PI / 180.0;
+                var ok = new List<string>();
+                for (float r = r0; r <= r1 + 0.01f; r += 1f)
+                {
+                    float x = cx + (float)Math.Cos(ang) * r, z = cz + (float)Math.Sin(ang) * r;
+                    RaycastHit hit;
+                    if (!Physics.Raycast(new Vector3(x, 130f, z), Vector3.down, out hit, 60f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore))
+                        continue;
+                    if (hit.normal.y >= 0.9f && hit.point.y < 97f)
+                        ok.Add(r.ToString("0"));
+                }
+                Puts($"ringscan ang={i * 15} valid=[{string.Join(",", ok)}]");
+            }
+            arg.ReplyWith("ringscan written");
+        }
+
         [ConsoleCommand("lastcircle.doorbreak")]
         private void ConsoleDoorBreak(ConsoleSystem.Arg arg)
         {
