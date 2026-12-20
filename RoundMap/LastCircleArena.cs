@@ -114,6 +114,7 @@ namespace Oxide.Plugins
             RefreshCrates();
             if (_nativeTown != null)
                 BuildTower();
+            WaterCheck();
             _refreshTimer = timer.Every(300f, RefreshCrates);
         }
 
@@ -403,6 +404,41 @@ namespace Oxide.Plugins
                 if (kv.Value != null && kv.Value.net != null && kv.Value.net.ID.Value.ToString() == s)
                     return false;
             return null;
+        }
+
+        [ConsoleCommand("lastcircle.watercheck")]
+        private void ConsoleWaterCheck(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            WaterCheck();
+            arg.ReplyWith("watercheck written");
+        }
+
+        private void WaterCheck()
+        {
+            int samples = 0, wet = 0;
+            float maxDepth = 0f, minW = float.MaxValue, maxW = float.MinValue;
+            var examples = new List<string>();
+            for (float z = -2500f; z <= 2500f; z += 50f)
+            for (float x = -2500f; x <= 2500f; x += 50f)
+            {
+                var d = Mathf.Sqrt(x * x + z * z);
+                if (d > 2500f) continue;
+                var p = new Vector3(x, 0f, z);
+                samples++;
+                var h = TerrainMeta.HeightMap.GetHeight(p);
+                var w = TerrainMeta.WaterMap.GetHeight(p);
+                if (w < minW) minW = w;
+                if (w > maxW) maxW = w;
+                if (w > h + 0.05f)
+                {
+                    wet++;
+                    if (w - h > maxDepth) maxDepth = w - h;
+                    if (examples.Count < 12) examples.Add($"({x:0},{z:0}) r={d:0} h={h:0.0} w={w:0.0}");
+                }
+            }
+            Puts($"watercheck: {samples} samples, {wet} water-above-ground, waterMin={minW:0.0} waterMax={maxW:0.0} maxDepth={maxDepth:0.0}");
+            foreach (var e in examples) Puts("watercheck wet: " + e);
         }
 
         [ConsoleCommand("lastcircle.lootnear")]

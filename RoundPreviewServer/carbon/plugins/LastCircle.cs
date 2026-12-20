@@ -1501,6 +1501,12 @@ namespace Oxide.Plugins
         }
 
         private const int SafeZoneAnimalTarget = 6;
+        private const int CircleAnimalTarget = 8;
+        private static readonly string[] PassiveAnimalPrefabs =
+        {
+            "assets/rust.ai/agents/chicken/chicken.prefab",
+            "assets/rust.ai/agents/stag/stag.prefab"
+        };
         private static readonly string[] DangerousAnimalPrefabs =
         {
             "assets/rust.ai/agents/bear/bear.prefab",
@@ -1513,6 +1519,7 @@ namespace Oxide.Plugins
         private void EnsureSafeZoneAnimals()
         {
             var radius = GetPhase().Radius;
+            EnsureCircleAnimals(radius);
             var outside = 0;
             foreach (var ent in BaseNetworkable.serverEntities)
             {
@@ -1536,6 +1543,37 @@ namespace Oxide.Plugins
                 ent.enableSaving = false;
                 ent.Spawn();
                 Dbg($"safe-zone animal spawned: {prefab} at ({point.x:0},{point.z:0}) r={r:0}");
+                return;
+            }
+        }
+
+        // Passive animals (chicken / stag) inside the PvP circle so the zone feels alive.
+        private void EnsureCircleAnimals(float radius)
+        {
+            if (radius < 60f) return;
+            var inside = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                var a = ent as BaseAnimalNPC;
+                if (a == null || a.IsDestroyed || IsDangerousAnimal(a)) continue;
+                var p = a.transform.position;
+                if (Mathf.Sqrt(p.x * p.x + p.z * p.z) < radius) inside++;
+            }
+            if (inside >= CircleAnimalTarget) return;
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                var angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                var r = radius * UnityEngine.Random.Range(0.25f, 0.9f);
+                var point = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+                var h = TerrainMeta.HeightMap.GetHeight(point);
+                if (h <= TerrainMeta.WaterMap.GetHeight(point) + 1f) continue;
+                point.y = h + 0.2f;
+                var prefab = PassiveAnimalPrefabs[UnityEngine.Random.Range(0, PassiveAnimalPrefabs.Length)];
+                var ent = GameManager.server.CreateEntity(prefab, point, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+                if (ent == null) continue;
+                ent.enableSaving = false;
+                ent.Spawn();
+                Dbg($"circle animal spawned: {prefab} at ({point.x:0},{point.z:0}) r={r:0}");
                 return;
             }
         }
