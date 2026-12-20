@@ -96,9 +96,11 @@ internal sealed class WarzoneV4Layout : IArenaLayout
             double angle = (30 + 60 * k) * Math.PI / 180;
             float radius = MathF.Max(RingStreetRadius + RoadHalfWidth + type.Clearance + 2f,
                 2f * (type.Clearance + 3f) + 1f);
+            // gas_station_1 pivots ~3 m above its forecourt slabs (measured: slabs y=98.34 vs terrain 95.31).
+            float y = type.Id == 973576591u ? -3.0f : 0f;
             Buildings.Add(new TownPrefab(type.Id, "Monument",
                 (float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)),
-                30f + 60f * k, type.Clearance));
+                30f + 60f * k, type.Clearance, y));
         }
     }
 

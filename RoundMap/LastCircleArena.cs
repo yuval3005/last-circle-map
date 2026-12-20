@@ -377,6 +377,58 @@ namespace Oxide.Plugins
             return block != null && _towerBlocks.Contains(block) ? (object)true : null;
         }
 
+        [ConsoleCommand("lastcircle.tower")]
+        private void ConsoleTowerCommand(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            Puts($"Tower: {_tower.Count} entities, {_towerBlocks.Count} blocks, {_towerDoors.Count} doors, armada={(_armadaCrate == null ? "null" : (_armadaCrate.IsDestroyed ? "destroyed" : "alive"))}");
+            foreach (var kv in _towerDoors)
+            {
+                var d = kv.Key;
+                if (d == null) { Puts($"door floor {kv.Value}: null entry"); continue; }
+                if (d.IsDestroyed) { Puts($"door floor {kv.Value}: DESTROYED"); continue; }
+                var c = d as BaseCombatEntity;
+                Puts($"door floor {kv.Value}: alive hp={(c != null ? c.health : -1f):0}/{(c != null ? c.MaxHealth() : 0f):0} pos={d.transform.position.x:0.0},{d.transform.position.y:0.0},{d.transform.position.z:0.0}");
+            }
+            var near = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                var door = ent as Door;
+                if (door != null && door.transform.position.magnitude < 20f)
+                {
+                    near++;
+                    Puts($"near door: {door.ShortPrefabName} hp={door.health:0} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0}");
+                }
+            }
+            Puts($"Doors within 20 m of centre: {near}");
+            arg.ReplyWith("Tower report written to the log.");
+        }
+
+        [ConsoleCommand("lastcircle.yscan")]
+        private void ConsoleYScan(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 2) { arg.ReplyWith("Usage: lastcircle.yscan <x> <z>"); return; }
+            float x, z;
+            if (!float.TryParse(arg.Args[0].ToString(), out x) || !float.TryParse(arg.Args[1].ToString(), out z)) { arg.ReplyWith("bad numbers"); return; }
+            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain | Rust.Layers.Mask.Construction, QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
+            Puts($"yscan ({x:0.0},{z:0.0}): {hits.Length} hits");
+            for (var i = 0; i < hits.Length && i < 12; i++)
+                Puts($"  y={hits[i].point.y:0.00} {hits[i].collider.name}");
+            arg.ReplyWith("yscan done");
+        }
+
+        private void OnEntityKill(BaseNetworkable entity)
+        {
+            var door = entity as Door;
+            if (door == null)
+                return;
+            var p = door.transform.position;
+            if (p.magnitude < 20f)
+                Puts($"tower-area door KILLED: {door.ShortPrefabName} pos={p.x:0.0},{p.y:0.0},{p.z:0.0} isInTowerDoors={_towerDoors.ContainsKey(door)}");
+        }
+
         private void OnEntityDeath(BaseCombatEntity entity, HitInfo info)
         {
             if (entity == null)
@@ -601,12 +653,22 @@ namespace Oxide.Plugins
         {
             var door = GameManager.server.CreateEntity(TowerDoor, position, Quaternion.Euler(0f, yaw, 0f)) as Door;
             if (door == null)
+            {
+                Puts($"tower door floor {floor}: CreateEntity returned null or not a Door");
                 return;
+            }
             door.enableSaving = false;
+            door.grounded = true; // plugin-spawned StabilityEntity has no support graph -> stability 0 -> Gib
             door.Spawn();
-            door.health = door.MaxHealth() * 3f;
-            door.SetLocked(true);
+            door.maxHealthOverride = door.MaxHealth() * 3f; // health setter clamps to MaxHealth()
+            door.health = door.MaxHealth();
+            door.SetFlag(BaseEntity.Flags.Locked, true); // Door.SetLocked() in this build always clears the flag
+            if (door.IsOpen()) door.SetOpen(false, true);
+            // prefab leaf can sit in the open pose with the Open flag false: force a state cycle
+            door.SetOpen(true, true);
+            door.SetOpen(false, true);
             door.SendNetworkUpdate();
+            Puts($"tower door floor {floor}: spawned hp={door.health:0}/{door.MaxHealth():0} open={door.IsOpen()} locked={door.IsLocked()} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0}");
             _tower.Add(door);
             _towerDoors[door] = floor;
         }
