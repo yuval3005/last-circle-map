@@ -3,8 +3,15 @@
 Date: 2026-12-20 · Build: `f93203e` (main) · Map: `preview-2/lastcircle-warzone-v4.map` · Server identity `last_circle_round_preview` · Client: `DESKTOP-2UM0GTE` (Rust client, 1920×1080 windowed)
 
 Client-side evidence was captured by the session-1 desktop agent (`atlas_agent.py` on the Windows box:
-`C:\Users\jeka\atlas-queue\cmd.json` → `out.json`, screenshots via ImageGrab). Freefall is **not installed**
-on the Windows machine (only the `freefall-linux` fork on jeka-pc), so the agent stood in for it.
+`C:\Users\jeka\atlas-queue\cmd.json` → `out.json`, screenshots via ImageGrab).
+
+**Freefall (Windows preview 0.2.0)** is now installed at `C:\Program Files\Freefall` and drives the client:
+`freefall.cli` via the bundled Python (`C:\Program Files\Freefall\brain\python\python.exe -B -m freefall.cli`),
+provider `deepseek:deepseek-flash` (DEEPSEEK_API_KEY), run from the interactive session (session 0 sees a
+1024×768 fake desktop). Note: Freefall's `press <key>` is a 0 ms down+up that the Rust client ignores —
+use `hold <key>` → `wait 150` → `release <key>` instead. With that, Freefall opened the console, typed
+`client.connect 192.168.50.113:28035`, woke the player and sent `/lastcircle hud` (chat showed
+`Last Circle HUD hidden/shown`).
 Server-side evidence is `carbon/logs/Carbon.Core.log`; screenshots are in `docs/qa-evidence/`.
 
 Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertions observed ·
@@ -39,14 +46,14 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | C4 | Leave after active: toast, blue vignette, HUD OUTSIDE | PASS | `[debug] left PvP zone: Snipe` 07:39:01 and 07:46:39 | 04-left-zone.jpg: toast `YOU LEFT THE PVP ZONE - YOU ARE SAFE.`, HUD `OUTSIDE THE PVP ZONE` |
 | C5 | Re-arm after rearm window (300 s; tested with 20 s config) | PASS | `[debug] grace re-armed: Snipe` 07:46:59 (20 s after leaving 07:46:39); re-entry gave grace again (`grace started` 07:47:09) | — |
 | C6 | Vignette fade 1.2 s, hold 2 s, night scale | PARTIAL | Dump `red=0.00 teal=0.00` 9 s after activation (hold ended → faded out as designed) | Vignette seen in 02-grace.jpg / 03-in-pvp.jpg |
-| C7 | `/lastcircle hud` toggles HUD | PASS | — | 12-hud-hidden.jpg: chat `Last Circle HUD hidden. Use /lastcircle hud to show it.`, HUD gone; second call restored it |
+| C7 | `/lastcircle hud` toggles HUD | PASS | — | 12-hud-hidden.jpg: chat `Last Circle HUD hidden…`, HUD gone; second call restored it. Re-verified via Freefall (chat lines `Last Circle HUD hidden/shown`) |
 | C8 | Fire ring visible on boundary; map marker | PARTIAL | `PvP fire ring enabled: 12 m spacing, up to 400 points every 5 s, scale 8.` | Fire visible at zone edge in 01-first-join.jpg; marker not inspected |
 
 ## D. Announcements / show layer
 
 | ID | Goal | Status | Server evidence | Client evidence |
 | --- | --- | --- | --- | --- |
-| D1 | `LET THE GAMES BEGIN` on `lastcircle.reset confirm` | NOT RUN | — | — |
+| D1 | `LET THE GAMES BEGIN` on `lastcircle.reset confirm` | PASS | `banner shown to Snipe: LET THE GAMES BEGIN` 20:50:30; `Last Circle reset to Day 1 and saved…` | Chat/reset observed, HUD `DAY 1 DAY` after reset (now8.png) |
 | D2 | Phase-change banner `DAY N [NIGHT] — PVP RADIUS Xm — N INSIDE` | PASS | `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 07:47:49; `Skipped to: Day 1 night…` | 05-banner-day1.jpg, 07-phase-night.jpg: HUD `DAY 1 NIGHT`, chat line |
 | D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | NOT RUN | — | — |
 | D4 | First entry: `<NAME> IS THE FIRST TO ENTER THE PVP ZONE` | PASS | `banner shown to Snipe: Snipe IS THE FIRST TO ENTER THE PVP ZONE` 07:46:21 | Chat line visible in 02-grace.jpg |
