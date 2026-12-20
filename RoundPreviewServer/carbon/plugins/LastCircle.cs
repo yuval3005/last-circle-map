@@ -71,6 +71,7 @@ namespace Oxide.Plugins
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
             public float PvpVignetteHoldSeconds = 3f;
+            public float PvpVignetteFadeSeconds = 0.75f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
             public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=1";
             public bool ZoneSphereEnabled = false;
@@ -86,6 +87,11 @@ namespace Oxide.Plugins
             public DateTime VignetteOffAt;
             public DateTime SafeVignetteOffAt;
             public int LastCountdownSec = -1;
+            public bool HasGraceAvailable;
+            public float RedAlpha;
+            public float RedTarget;
+            public float TealAlpha;
+            public float TealTarget;
         }
 
         private class MatchData
@@ -205,6 +211,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("PvpVignetteOpacity must be between 0 and 1.");
             if (_config.PvpVignetteHoldSeconds < 0f)
                 throw new InvalidOperationException("PvpVignetteHoldSeconds cannot be negative.");
+            if (_config.PvpVignetteFadeSeconds <= 0f)
+                throw new InvalidOperationException("PvpVignetteFadeSeconds must be positive.");
             if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpGraceSeconds < 0f)
@@ -493,9 +501,17 @@ namespace Oxide.Plugins
                 PvpState state;
                 if (!_pvpState.TryGetValue(player.userID, out state))
                 {
-                    state = new PvpState { Inside = inside, Active = inside, OutsideSince = DateTime.MinValue, VignetteOffAt = inside ? now.AddSeconds(_config.PvpVignetteHoldSeconds) : DateTime.MinValue };
+                    state = new PvpState
+                    {
+                        Inside = inside,
+                        Active = inside,
+                        OutsideSince = DateTime.MinValue,
+                        HasGraceAvailable = !inside,
+                        VignetteOffAt = inside ? now.AddSeconds(_config.PvpVignetteHoldSeconds) : DateTime.MinValue
+                    };
+                    state.RedAlpha = state.RedTarget = inside ? 1f : 0f;
                     _pvpState[player.userID] = state;
-                    SetVignette(player, inside ? 1f : 0f);
+                    SetVignette(player, state.RedAlpha);
                     continue;
                 }
                 if (inside != state.Inside)
@@ -503,27 +519,25 @@ namespace Oxide.Plugins
                     state.Inside = inside;
                     if (inside)
                     {
-                        var outsideFor = (now - state.OutsideSince).TotalSeconds;
-                        var canGrace = _config.PvpGraceSeconds > 0f && outsideFor >= _config.PvpGraceRearmSeconds;
-                        if (canGrace)
+                        if (_config.PvpGraceSeconds > 0f && state.HasGraceAvailable)
                         {
                             state.Active = false;
                             state.GraceUntil = now.AddSeconds(_config.PvpGraceSeconds);
                             state.LastCountdownSec = Mathf.CeilToInt(_config.PvpGraceSeconds);
                             state.VignetteOffAt = DateTime.MinValue;
-                            SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
-                            SetVignette(player, 0f);
-                            SetSafeVignette(player, 0f);
+                            state.RedTarget = 0f;
+                            state.TealTarget = 0f;
                             state.SafeVignetteOffAt = DateTime.MinValue;
+                            SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
                         }
                         else
                         {
                             state.Active = true;
-                            SendToast(player, 1, "You entered the PvP zone - PvP is active!");
-                            SetVignette(player, 1f);
+                            state.HasGraceAvailable = false;
+                            state.TealTarget = 0f;
+                            state.RedTarget = 1f;
                             state.VignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
-                            SetSafeVignette(player, 0f);
-                            state.SafeVignetteOffAt = DateTime.MinValue;
+                            SendToast(player, 1, "You entered the PvP zone - PvP is active!");
                             if (_config.PvpSoundEnabled)
                                 SendPvpSound(player);
                         }
@@ -534,31 +548,30 @@ namespace Oxide.Plugins
                         state.GraceUntil = DateTime.MinValue;
                         state.OutsideSince = now;
                         state.VignetteOffAt = DateTime.MinValue;
-                        SetVignette(player, 0f);
-                        SetSafeVignette(player, 1f);
+                        state.RedTarget = 0f;
+                        state.TealTarget = 1f;
                         state.SafeVignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
                         SendToast(player, 0, "You left the PvP zone - you are safe.");
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
                     }
-                    continue;
                 }
-                if (inside && !state.Active)
+                else if (inside && !state.Active)
                 {
                     var remaining = (state.GraceUntil - now).TotalSeconds;
                     if (remaining <= 0)
                     {
                         state.Active = true;
-                        SendToast(player, 1, "PvP is now active!");
-                        SetVignette(player, 1f);
+                        state.HasGraceAvailable = false;
+                        state.RedTarget = 1f;
                         state.VignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
+                        SendToast(player, 1, "PvP is now active!");
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
                     }
                     else
                     {
-                        var progress = Mathf.Clamp01(1f - (float)(remaining / _config.PvpGraceSeconds));
-                        SetVignette(player, progress);
+                        state.RedTarget = Mathf.Clamp01(1f - (float)(remaining / _config.PvpGraceSeconds));
                         var sec = Mathf.Max(1, Mathf.CeilToInt((float)remaining));
                         if (sec != state.LastCountdownSec)
                         {
@@ -567,16 +580,35 @@ namespace Oxide.Plugins
                         }
                     }
                 }
+
+                if (!inside && !state.HasGraceAvailable && (now - state.OutsideSince).TotalSeconds >= _config.PvpGraceRearmSeconds)
+                    state.HasGraceAvailable = true;
                 if (state.Active && state.VignetteOffAt != DateTime.MinValue && now >= state.VignetteOffAt)
                 {
                     state.VignetteOffAt = DateTime.MinValue;
-                    SetVignette(player, 0f);
+                    state.RedTarget = 0f;
                 }
                 if (state.SafeVignetteOffAt != DateTime.MinValue && now >= state.SafeVignetteOffAt)
                 {
                     state.SafeVignetteOffAt = DateTime.MinValue;
-                    SetSafeVignette(player, 0f);
+                    state.TealTarget = 0f;
                 }
+                ApplyVignetteFade(state, player, 0.25f);
+            }
+        }
+
+        private void ApplyVignetteFade(PvpState state, BasePlayer player, float dt)
+        {
+            var step = dt / Mathf.Max(0.05f, _config.PvpVignetteFadeSeconds);
+            if (!Mathf.Approximately(state.RedAlpha, state.RedTarget))
+            {
+                state.RedAlpha = Mathf.MoveTowards(state.RedAlpha, state.RedTarget, step);
+                SetVignette(player, state.RedAlpha);
+            }
+            if (!Mathf.Approximately(state.TealAlpha, state.TealTarget))
+            {
+                state.TealAlpha = Mathf.MoveTowards(state.TealAlpha, state.TealTarget, step);
+                SetSafeVignette(player, state.TealAlpha);
             }
         }
 
