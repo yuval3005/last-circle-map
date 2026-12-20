@@ -1288,7 +1288,7 @@ namespace Oxide.Plugins
                 {
                     PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {player.displayName} in the PvP zone. Kill streak: {streak}.");
                 }
-                if (streak == 3 || streak == 5 || streak == 10)
+                if (streak == 5 || streak == 10)
                     Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
 
                 var killNow = DateTime.UtcNow;
@@ -1302,7 +1302,7 @@ namespace Oxide.Plugins
                 }
                 _lastKillAt[killer.userID] = killNow;
                 _multiKills[killer.userID] = multi;
-                if (multi >= 2)
+                if (multi >= 4)
                     Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
             }
             var team = GetTeam(player);
