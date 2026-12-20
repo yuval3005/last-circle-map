@@ -32,6 +32,7 @@ namespace Oxide.Plugins
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
+        private const int VignetteBandCount = 16;
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -145,7 +146,8 @@ namespace Oxide.Plugins
             foreach (var player in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(player, HudName);
-                CuiHelper.DestroyUi(player, VignetteName);
+                for (var i = 0; i < VignetteBandCount; i++)
+                    CuiHelper.DestroyUi(player, VignetteName + i);
             }
         }
 
@@ -476,41 +478,39 @@ namespace Oxide.Plugins
         {
             if (!_config.PvpVignetteEnabled)
                 return;
-            CuiHelper.DestroyUi(player, VignetteName);
+            for (var i = 0; i < VignetteBandCount; i++)
+                CuiHelper.DestroyUi(player, VignetteName + i);
             if (!show)
                 return;
             var opacity = Mathf.Clamp01(_config.PvpVignetteOpacity);
             var ui = new CuiElementContainer();
-            ui.Add(new CuiPanel
-            {
-                Image = { Color = "0 0 0 0" },
-                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
-            }, "Overlay", VignetteName);
-            // Stepped red edge bands drawn with pure CUI panels - no image download, so no
-            // black flash while a texture would be loading.
+            // Stepped red edge bands drawn with pure CUI panels (flat under Overlay, no image
+            // download so there is no black flash).
             var thickness = new[] { 0.030f, 0.055f, 0.080f, 0.105f };
             var alphas = new[] { 0.10f, 0.08f, 0.06f, 0.04f };
+            var index = 0;
             for (var i = 0; i < thickness.Length; i++)
             {
                 var t = thickness[i];
                 var ts = t.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
                 var inv = (1f - t).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
                 var color = "0.86 0.07 0.04 " + (alphas[i] * opacity).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-                AddVignetteBand(ui, "0 " + inv, "1 1", color);
-                AddVignetteBand(ui, "0 0", "1 " + ts, color);
-                AddVignetteBand(ui, "0 0", ts + " 1", color);
-                AddVignetteBand(ui, inv + " 0", "1 1", color);
+                AddVignetteBand(ui, index++, "0 " + inv, "1 1", color);
+                AddVignetteBand(ui, index++, "0 0", "1 " + ts, color);
+                AddVignetteBand(ui, index++, "0 0", ts + " 1", color);
+                AddVignetteBand(ui, index++, inv + " 0", "1 1", color);
             }
             CuiHelper.AddUi(player, ui);
+            Puts($"[LastCircle] vignette shown for {player.displayName}.");
         }
 
-        private void AddVignetteBand(CuiElementContainer ui, string anchorMin, string anchorMax, string color)
+        private void AddVignetteBand(CuiElementContainer ui, int index, string anchorMin, string anchorMax, string color)
         {
             ui.Add(new CuiPanel
             {
                 Image = { Color = color },
                 RectTransform = { AnchorMin = anchorMin, AnchorMax = anchorMax }
-            }, VignetteName);
+            }, "Overlay", VignetteName + index);
         }
 
         private void ShowHud(BasePlayer player, Phase phase)
