@@ -467,6 +467,21 @@ namespace Oxide.Plugins
                 arg.ReplyWith($"Simulated zone kill: {killer.displayName} -> {victim.displayName}.");
                 return;
             }
+            if (sub == "simkill")
+            {
+                if (parts.Length < 3) { arg.ReplyWith("Usage: lastcircle.test simkill <id|name> <count>"); return; }
+                var killer = FindOnlinePlayer(parts[1]);
+                int count;
+                if (killer == null || !int.TryParse(parts[2], out count) || count <= 0)
+                {
+                    arg.ReplyWith("Player not found or count invalid.");
+                    return;
+                }
+                for (var i = 0; i < count; i++)
+                    ApplyZoneKillEffects(killer, "QA-Victim");
+                arg.ReplyWith($"Simulated {count} kill(s) by {killer.displayName}.");
+                return;
+            }
             arg.ReplyWith("Unknown test subcommand: " + sub);
         }
 
@@ -1497,40 +1512,44 @@ namespace Oxide.Plugins
             var inZone = _pvpState.TryGetValue(victim.userID, out victimPvp) && victimPvp.Inside && victimPvp.Active;
             if (!inZone && !ignoreZone)
                 return;
-            {
-                int streak;
-                _killStreaks.TryGetValue(killer.userID, out streak);
-                streak++;
-                _killStreaks[killer.userID] = streak;
-                if (!_firstBloodAnnounced)
-                {
-                    _firstBloodAnnounced = true;
-                    Announce($"FIRST BLOOD — {killer.displayName} killed {victim.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
-                }
-                else
-                {
-                    PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {victim.displayName} in the PvP zone. Kill streak: {streak}.");
-                }
-                if (streak == 5 || streak == 10)
-                    Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
+            ApplyZoneKillEffects(killer, victim.displayName);
+        }
 
-                var killNow = DateTime.UtcNow;
-                DateTime previousKill;
-                var multi = 1;
-                if (_lastKillAt.TryGetValue(killer.userID, out previousKill) && (killNow - previousKill).TotalSeconds <= 4.0)
-                {
-                    int previousMulti;
-                    _multiKills.TryGetValue(killer.userID, out previousMulti);
-                    multi = previousMulti + 1;
-                }
-                _lastKillAt[killer.userID] = killNow;
-                _multiKills[killer.userID] = multi;
-                if (multi >= 4)
-                    Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
-                else if (multi >= 2)
-                    AnnounceTo(killer, MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
-                Dbg($"zone kill killer={killer.displayName} victim={victim.displayName} streak={streak} multi={multi} ignoreZone={ignoreZone}");
+        // Shared kill-announcer path (real zone kills and lastcircle.test kills/simkill).
+        private void ApplyZoneKillEffects(BasePlayer killer, string victimName)
+        {
+            int streak;
+            _killStreaks.TryGetValue(killer.userID, out streak);
+            streak++;
+            _killStreaks[killer.userID] = streak;
+            if (!_firstBloodAnnounced)
+            {
+                _firstBloodAnnounced = true;
+                Announce($"FIRST BLOOD — {killer.displayName} killed {victimName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
             }
+            else
+            {
+                PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {victimName} in the PvP zone. Kill streak: {streak}.");
+            }
+            if (streak == 5 || streak == 10)
+                Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
+
+            var killNow = DateTime.UtcNow;
+            DateTime previousKill;
+            var multi = 1;
+            if (_lastKillAt.TryGetValue(killer.userID, out previousKill) && (killNow - previousKill).TotalSeconds <= 4.0)
+            {
+                int previousMulti;
+                _multiKills.TryGetValue(killer.userID, out previousMulti);
+                multi = previousMulti + 1;
+            }
+            _lastKillAt[killer.userID] = killNow;
+            _multiKills[killer.userID] = multi;
+            if (multi >= 4)
+                Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
+            else if (multi >= 2)
+                AnnounceTo(killer, MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
+            Dbg($"zone kill killer={killer.displayName} victim={victimName} streak={streak} multi={multi}");
         }
 
         private void OnPlayerRespawned(BasePlayer player)

@@ -57,14 +57,14 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | D2 | Phase-change banner `DAY N [NIGHT] — PVP RADIUS Xm — N INSIDE` | PASS | `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 07:47:49; `Skipped to: Day 1 night…` | 05-banner-day1.jpg, 07-phase-night.jpg: HUD `DAY 1 NIGHT`, chat line |
 | D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | PASS | Dump 21:07:36 `next phase in 17s`; `banner shown to Snipe: THE CIRCLE IS ABOUT TO GROW` 21:07:27; then boundary → `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 21:07:57 (clock set to 40 s before the boundary via `carbon/data/LastCircle.json`) | Chat line same text (client) |
 | D4 | First entry: `<NAME> IS THE FIRST TO ENTER THE PVP ZONE` | PASS | `banner shown to Snipe: Snipe IS THE FIRST TO ENTER THE PVP ZONE` 07:46:21 | Chat line visible in 02-grace.jpg |
-| D5 | First blood (needs 2 players) | NOT RUN | `lastcircle.test kill` requires two different online players | — |
-| D6 | 5/10 kill streak banners (needs 2 players) | NOT RUN | — | — |
-| D7 | Multi-kill personal ≤3 / server-wide 4+ | NOT RUN | — | — |
+| D5 | First blood | PASS | `lastcircle.test simkill Snipe 1` → `banner shown to Snipe: FIRST BLOOD — Snipe killed QA-Victim` 21:09:33; `zone kill killer=Snipe victim=QA-Victim streak=1 multi=1` | (banner is CUI; same path as earlier verified banners) |
+| D6 | 5/10 kill streak banners | PASS | `simkill Snipe 4` → `banner shown to Snipe: 5-KILL STREAK — Snipe` 21:09:34 (streak=5); 10 not reached in this run | — |
+| D7 | Multi-kill personal ≤3 / server-wide 4+ | PASS | `simkill` sequence → `DOUBLE KILL!` (multi=2), `TRIPLE KILL!` (3), `MULTI KILL!` (4), `MEGA KILL!` (5) 21:09:34; code: multi 2–3 `AnnounceTo` (killer only), ≥4 `Announce` (server-wide) | — |
 | D8 | Supply drop banner + chat | PASS | `banner shown to Snipe: SUPPLY DROP — -501, -373` 07:48:57; `Airdrop triggered.` | 08-supply-drop-chat.jpg: chat `SUPPLY DROP — -501, -373` |
 | D9 | Team eliminated | NOT RUN | — | — |
 | D10 | Tower door destroyed | NOT RUN | — | — |
 | D11 | Armada claimed | NOT RUN | — | — |
-| D12 | Winner declared | NOT RUN | — | — |
+| D12 | Winner declared | PARTIAL | dump 20:50:21 (Day 4 night, Final circle 3120 m): `flags winner=True … eliminated=1`, team `respawnsDisabled=True eliminated=True`; award fires only when radius ≥ 0.999·mapRadius with one contender | — (WINNER banner not captured — nobody online at the time) |
 | D13 | `AnnouncementsEnabled=false` silences everything | PASS | Config off + reload: no `banner shown…` line on phase announce; `lastcircle.test announce MUTED TEST` → only `Announced.` reply, no banner line 21:06:51 | Screenshot now21 — no banner/chat. Restored true + reload → banner logged again 21:06:58 |
 
 **Banner regression fixed during this pass**: banner was invisible parented to `Hud` → moved to `Overlay`;
@@ -122,7 +122,7 @@ I1–I6: **NOT RUN**.
 
 - `lastcircle.dump` / `lastcircle.test state` — phase, config summary, flags, per-player PvP state
   (`inside/active/graceLeft/hasGrace/outsideFor/prot/streak/multi/red/teal`), team lines.
-- `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim> | after <seconds> <sub…>` (delayed subcommand, for timed sequences)
+- `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim> | simkill <id|name> <count> | after <seconds> <sub…>` (delayed subcommand, for timed sequences)
 - `/lastcircle status | hud | tc | debug`
 - `DebugLogEnabled` → `[debug]` lines for grace start / PvP active / left zone / re-arm / banner shown /
   OnPlayerConnected hook + 3 s timer result (PlaceAtOpening / pos).

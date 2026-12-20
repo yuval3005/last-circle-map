@@ -18,6 +18,7 @@ Results of the first pass (PASS/FAIL + evidence): [docs/QA_RESULTS.md](QA_RESULT
 | `lastcircle.test tp <id\|name> <x> <z>` | server console | Teleports a player to (x,z) at terrain height +1.5 m. |
 | `lastcircle.test kill <killerId> <victimId>` | server console | Simulates a zone kill (same code path as a real zone kill: first blood, streaks, multi-kill titles). |
 | `lastcircle.test after <seconds> <sub…>` | server console | Schedules any of the above after a delay (timed sequences: grace/leave/re-arm). |
+| `lastcircle.test simkill <id|name> <count>` | server console | Runs the shared kill-announcer path N times (first blood, streak, multi-kill titles) without a second player — victim is labelled `QA-Victim`. |
 | `/lastcircle debug` | admin chat | Writes the dump to the server log and the client F1 console. |
 | `DebugLogEnabled` (config) | config | `[debug]` log lines for grace start / PvP active / leave / re-arm / zone kills. |
 
