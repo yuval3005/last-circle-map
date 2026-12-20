@@ -80,7 +80,7 @@ announces still up after the first timer elapsed (`banner shown… FIRST ANNOUNC
 | E1 | Crate tiers by radius (8 elite, 8 weapon, 8 medical, 8 food, 16 basic) | PARTIAL | 48 crate positions validated at boot | 10-crate-open-prompt.jpg (crate at plaza, `OPEN` prompt), 11-crate-loot.jpg: crate opened via E — 4 long-gun items, 2 ammo types ×9, components ×25 |
 | E2 | Scrap amounts 25/10/5 per tier | NOT RUN | — | (loot panel showed ×25 component, tier-by-tier not checked) |
 | E3 | Dynamic loot swap at day change | PARTIAL | `Dynamic PvP loot: 6 elite crates placed in the ring band (radius …)` on load/phase; not observed across a real day boundary | — |
-| E4 | Airdrop crate inside current circle | PARTIAL | `Airdrop triggered.` 07:48:57 | Chat line 08-supply-drop-chat.jpg (crate/plane not seen) |
+| E4 | Airdrop crate inside current circle | PASS | test trigger 07:48:57; natural timer `SUPPLY DROP — 68, 245` 21:20:57 (dist 254 < radius 359 ✓) | chat line 08-supply-drop-chat.jpg |
 | E5 | Armada crate contents (minigun, 1000× ammo, plate set, 2 syringes) | NOT RUN | — | — |
 
 ## F. TC protection and decay
@@ -90,7 +90,7 @@ F1–F6: **NOT RUN** (no TC placed/building built this pass; `flags decayTicks=3
 
 | ID | Goal | Status | Server evidence | Client evidence |
 | --- | --- | --- | --- | --- |
-| G1 | Tower present at (0,0), 3 storeys, stairs | PARTIAL | `Centre tower built: 45 pieces.` | 09-tower.jpg: 3-storey tower with stair flights at plaza centre |
+| G1 | Tower present at (0,0), 3 storeys, stairs | PASS | `Centre tower built: 45 pieces.` | 17/19/23: 3-storey tower with stair flights; 20: walked inside ground floor via north opening — grate floor, stairs up, corrugated/plywood walls |
 | G2 | Only 3 locked doors breakable | NOT RUN | — | — |
 | G3 | Top-floor windows shoot-through / no walk | NOT RUN | — | — |
 | G4 | Door destroyed announcement / Armada claim | NOT RUN | — | — |
@@ -134,3 +134,17 @@ I1–I6: **NOT RUN**.
 - TC flows (F1–F6, I1–I6) and the tower interior (G2–G4).
 - Spawn band/protection timing (B2–B3), leave-mid-grace (C3), shrink warning (D3), reset banner (D1),
   announcements-disabled (D13), vehicles/animals (H2–H3), airdrop crate contents (E5).
+
+
+## Visual tour (after QA pass 1)
+
+Teleported around the V4 arena and looked at the landmarks with the client:
+- Plaza 360° from (0,25): open snow-covered plaza, warehouse to the north, two apartment blocks
+  east, the centre tower south, props/buildings on the horizon (15–18).
+- Tower: 3 storeys, corrugated metal + plywood walls, metal stair flights; walked in through the
+  north opening to the ground floor (grate floor, stairs up) (19, 20, 23).
+- Warehouse: shed with open bays beside it (21). Gas station: canopy over pumps (22).
+- `SUPPLY DROP — 68, 245` fired by the 10-minute timer at 21:20:57 (inside the 359 m circle).
+
+Not observed in the tour: the locked tower doors (not found from the ground-floor angle), the
+supermarket and cabins.
