@@ -106,7 +106,7 @@ V3 SHA-256:
 - [MapTools/](MapTools/): read-only version-10 map inspector.
 - [RoundPreviewServer/](RoundPreviewServer/): runnable launchers and matching deployed plugin sources.
 - [config/LastCircle.json](config/LastCircle.json): clean V3 defaults, not private live data.
-- [docs/](docs/): [BALANCE.md](docs/BALANCE.md) (safe-zone/PvP balance, shipped status), [ANNOUNCER.md](docs/ANNOUNCER.md) (show layer events, multi-kill ladder, limitations), [PVP_FEEDBACK.md](docs/PVP_FEEDBACK.md) (grace, toasts, vignettes), [CUSTOM_AUDIO.md](docs/CUSTOM_AUDIO.md) (voice-line bundle investigation).
+- [docs/](docs/): [BALANCE.md](docs/BALANCE.md) (safe-zone/PvP balance, shipped status), [ANNOUNCER.md](docs/ANNOUNCER.md) (show layer events, multi-kill ladder, limitations), [PVP_FEEDBACK.md](docs/PVP_FEEDBACK.md) (grace, toasts, vignettes), [CUSTOM_AUDIO.md](docs/CUSTOM_AUDIO.md) (voice-line bundle investigation), [MAP_REVIEW.md](docs/MAP_REVIEW.md) (V3 map audit vs the game design + V4 proposal) with [map-inventory-v3.csv](docs/map-inventory-v3.csv) and `docs/img/map-v3-*.png`.
 - [setup.ps1](setup.ps1): fresh Windows installation from official distributions.
 
 No NuGet packages are needed by the map tools; they reference the installed Rust `LZ4.dll`. With .NET 9 and the server installed:
