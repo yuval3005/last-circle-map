@@ -705,16 +705,16 @@ namespace Oxide.Plugins
                 SpawnTowerBlock(TowerStairs, new Vector3(shaftC.x, y0 + level * 3f, shaftC.y), 0f);
 
             // Floors: every cell except the live stair shaft (levels 1..13); levels 14-15 are solid (top floor + roof).
-            // A shaft cell stays open on the level where its stair arrives too (the player steps off the
-            // top landing onto the adjacent floor tile) - capping it with a floor tile blocks the stair.
+            // Only the level where a stair arrives is left open (hole to step off the top landing into).
+            // Everywhere else the shaft cell gets a floor tile too - the stair stands on it (no void under the stairs).
             for (var level = 1; level <= 15; level++)
             {
                 var y = y0 + level * 3f;
                 foreach (var c in cells)
                 {
-                    if (level <= 5 && c == shaftA) continue;
-                    if (level >= 5 && level <= 10 && c == shaftB) continue;
-                    if (level >= 10 && level <= 14 && c == shaftC) continue;
+                    if (level >= 1 && level <= 5 && c == shaftA) continue;    // stair A stack + arrival hole at 5
+                    if (level >= 6 && level <= 10 && c == shaftB) continue;   // stair B stack (floor at its base, level 5)
+                    if (level >= 11 && level <= 14 && c == shaftC) continue;  // stair C stack (floor at its base, level 10)
                     SpawnTowerBlock(Floor, new Vector3(c.x, y, c.y), 0f);
                 }
             }
@@ -733,11 +733,17 @@ namespace Oxide.Plugins
             SpawnTowerBlock(Wall, new Vector3(1.5f, y10, -3f), 0f);   // closes the gap over stair shaft C
 
             // One static (always-lit) lantern per storey so the tower interior is not pitch dark.
-            for (var level = 0; level < 15; level++)
+            // Wall torches: 4 per floor, one at the centre of each wall; none on the top floor (level 14).
+            for (var level = 0; level < 14; level++)
             {
                 var ly = y0 + level * 3f + 1.6f;
-                SpawnTowerLight(new Vector3(-3f, ly, -4.42f), 0f);   // south wall, faces +Z (into the room)
-                SpawnTowerLight(new Vector3(3f, ly, 4.42f), 180f);   // north wall, faces -Z
+                if (level == 0)
+                    SpawnTowerLight(new Vector3(0f, y0 + 2.55f, -4.42f), 0f); // south = entrance lintel above the doorway
+                else
+                    SpawnTowerLight(new Vector3(0f, ly, -4.42f), 0f);
+                SpawnTowerLight(new Vector3(0f, ly, 4.42f), 180f);
+                SpawnTowerLight(new Vector3(4.42f, ly, 0f), 270f);
+                SpawnTowerLight(new Vector3(-4.42f, ly, 0f), 90f);
             }
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
