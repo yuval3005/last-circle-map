@@ -26,5 +26,6 @@
   "ZoneSpherePrefab": "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab",
   "PvpSoundEnabled": true,
   "PvpSoundEffect": "assets/bundled/prefabs/fx/invite_notice.prefab",
-  "PvpGraceSeconds": 10.0
+  "PvpGraceSeconds": 10.0,
+  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3"
 }
