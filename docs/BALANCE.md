@@ -16,7 +16,7 @@ concentration alone does not break that — it enlarges the prize for the outsid
 |---|---|---|
 | 1 | Loot quality by radius | Elite crates only inner ring, mid ring, junk outer ring. Loot table follows the phase ring. |
 | 2 | Dynamic loot per phase | At each phase change the loot band moves out with the circle (`EliteRadius = phase.Radius * k`). Per-phase respawn, not continuous slide. |
-| 3 | Safe-zone TC decay multiplier | Protected TC decays faster (config `SafeTcDecayMultiplier`, start 2–3×). Safety is a bill. |
+| 3 | Safe-zone TC decay multiplier | Protected TC decays faster (shipped: `SafeZoneDecayPercentPerMinute` 1.5 %/min, team scaling up to ×3). Safety is a bill. |
 | 4 | 50 m no-build buffer outside the ring | No new placement / expansion in the band just outside the circle. Existing base can't expand until its TC is inside. |
 | 5 | Night slow shrink | Zone keeps expanding at night, slower than day (`NightMovement` → slow shrink). |
 | 6 | TC-based base protection | TC outside circle → other players can't damage its structures; TC inside → every object belonging to that TC is damageable **instantly** (as soon as the TC is inside). Auth/owner can always demolish own. |
