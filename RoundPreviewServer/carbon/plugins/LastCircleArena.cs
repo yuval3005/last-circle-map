@@ -388,6 +388,38 @@ namespace Oxide.Plugins
             return block != null && _towerBlocks.Contains(block) ? (object)true : null;
         }
 
+        // BetterLoot calls this hook before it populates a container: a non-null return skips it.
+        // Our 48 arena crates and the Armada cache are filled explicitly by this plugin - never re-roll them.
+        private object ShouldBLPopulate_Container(object netId)
+        {
+            if (netId == null) return null;
+            var s = netId.ToString();
+            if (_armadaCrate != null && _armadaCrate.net != null && _armadaCrate.net.ID.Value.ToString() == s)
+            {
+                Puts($"BetterLoot populate blocked for the Armada crate {s}");
+                return false;
+            }
+            foreach (var kv in _crates)
+                if (kv.Value != null && kv.Value.net != null && kv.Value.net.ID.Value.ToString() == s)
+                    return false;
+            return null;
+        }
+
+        [ConsoleCommand("lastcircle.armada")]
+        private void ConsoleArmada(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var loot = _armadaCrate as LootContainer;
+            if (loot == null) { Puts("armada: crate is null/not loot"); arg.ReplyWith("armada null"); return; }
+            var inv = loot.inventory;
+            if (inv == null) { Puts("armada: inventory null"); arg.ReplyWith("armada inv null"); return; }
+            var parts = new List<string>();
+            foreach (var item in inv.itemList)
+                parts.Add($"{item.info.shortname} x{item.amount}");
+            Puts("armada contents: " + string.Join(", ", parts));
+            arg.ReplyWith("armada written");
+        }
+
         [ConsoleCommand("lastcircle.tower")]
         private void ConsoleTowerCommand(ConsoleSystem.Arg arg)
         {
@@ -912,7 +944,6 @@ namespace Oxide.Plugins
             }
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
-            SpawnTowerFurniture();
             SpawnTowerBenefits();
             SpawnTowerSam();
             Puts($"Centre tower built: {_tower.Count} pieces.");
@@ -930,38 +961,6 @@ namespace Oxide.Plugins
             _towerFurniture.Add(entity);
         }
 
-        // Military-style furniture on every storey (0..13): two pieces on the free corners, cycling
-        // locker / shelves / crate / table / bed. Corner shaft cells (stairs + arrival holes) are skipped.
-        private void SpawnTowerFurniture()
-        {
-            var y0 = TerrainMeta.HeightMap.GetHeight(Vector3.zero) + 0.3f;
-            var shaftA = new Vector2(3f, 3f);
-            var shaftB = new Vector2(-3f, -3f);
-            var shaftC = new Vector2(3f, -3f);
-            var corners = new[] { new Vector2(-3f, -3f), new Vector2(3f, -3f), new Vector2(3f, 3f), new Vector2(-3f, 3f) };
-            var furniture = new[] { Locker, Shelves, WoodBox, Table, Bed };
-            for (var level = 0; level < 14; level++)
-            {
-                var free = new List<Vector2>();
-                foreach (var c in corners)
-                {
-                    if (level <= 5 && c == shaftA) continue;
-                    if (level >= 6 && level <= 10 && c == shaftB) continue;
-                    if (level >= 11 && c == shaftC) continue;
-                    free.Add(c);
-                }
-                var picks = Math.Min(2, free.Count);
-                for (var i = 0; i < picks; i++)
-                {
-                    var c = free[(i + level) % free.Count];
-                    var prefab = furniture[(level * 2 + i) % furniture.Length];
-                    var px = c.x + Mathf.Sign(c.x) * 0.7f;
-                    var pz = c.y + Mathf.Sign(c.y) * 0.7f;
-                    SpawnTowerProp(prefab, new Vector3(px, y0 + level * 3f + 0.16f, pz), 90f * (level % 2) + i * 45f);
-                }
-            }
-        }
-
         // Top-floor benefits: workbench 3, research table, repair bench (Armada crate stays in the middle).
         private void SpawnTowerBenefits()
         {
@@ -971,35 +970,51 @@ namespace Oxide.Plugins
             SpawnTowerProp(RepairBench, new Vector3(3.6f, y, 1.6f), 270f);
         }
 
-        // Roof SAM site: powered flag + fully loaded with its own ammo type (protects the tower from helicopters).
+        private const int SamRocketsMinimum = 6000;
+
+        // Roof SAM sites: one on each roof corner, powered, NOT in defender mode (every vehicle is a target),
+        // inventory widened and filled with 6000+ rockets.
         private void SpawnTowerSam()
         {
             var y = TerrainMeta.HeightMap.GetHeight(Vector3.zero) + 0.3f + 15 * 3f + 0.05f;
-            var sam = GameManager.server.CreateEntity(SamSitePrefab, new Vector3(2.4f, y, 2.4f), Quaternion.Euler(0f, 45f, 0f)) as SamSite;
-            if (sam == null) { PrintError("Could not create the tower SAM site."); return; }
-            sam.enableSaving = false;
-            sam.Spawn();
-            sam.SetFlag(BaseEntity.Flags.Reserved8, true); // IsPowered() checks Reserved8 for a deployed (non-static) SAM
-            var inventory = sam.inventory;
-            var loaded = 0;
-            if (inventory != null && sam.ammoType != null)
+            var corners = new[]
             {
-                var stack = Math.Max(1, sam.ammoType.stackable);
-                while (loaded < 24)
+                new Vector3(3.4f, y, 3.4f), new Vector3(-3.4f, y, 3.4f),
+                new Vector3(-3.4f, y, -3.4f), new Vector3(3.4f, y, -3.4f)
+            };
+            foreach (var pos in corners)
+            {
+                var yaw = Mathf.Atan2(pos.x, pos.z) * Mathf.Rad2Deg; // face outward from the tower centre
+                var sam = GameManager.server.CreateEntity(SamSitePrefab, pos, Quaternion.Euler(0f, yaw, 0f)) as SamSite;
+                if (sam == null) { PrintError("Could not create a tower SAM site."); continue; }
+                sam.enableSaving = false;
+                sam.Spawn();
+                sam.SetFlag(BaseEntity.Flags.Reserved8, true);   // IsPowered() -> Reserved8 for a deployed SAM
+                sam.SetFlag(BaseEntity.Flags.Reserved9, false);  // Flag_TargetMode: false = vehicle targeting (not defender mode)
+                sam.SetFlag(BaseEntity.Flags.Reserved10, false); // Flag_ManuallySetMode
+                var inventory = sam.inventory;
+                var stack = sam.ammoType != null ? Math.Max(1, sam.ammoType.stackable) : 24;
+                var loaded = 0;
+                if (inventory != null && sam.ammoType != null)
                 {
-                    var item = ItemManager.Create(sam.ammoType, Mathf.Min(stack, 24 - loaded));
-                    if (item == null) break;
-                    if (!item.MoveToContainer(inventory)) { item.Remove(); break; }
-                    loaded += item.amount;
+                    var slots = Math.Max(inventory.capacity, (SamRocketsMinimum + stack - 1) / stack);
+                    inventory.capacity = slots;
+                    for (var i = 0; i < slots; i++)
+                    {
+                        var item = ItemManager.Create(sam.ammoType, stack);
+                        if (item == null) break;
+                        if (!item.MoveToContainer(inventory, i)) { item.Remove(); break; }
+                        loaded += item.amount;
+                    }
+                    Puts($"Tower SAM: pos=({pos.x:0.0},{pos.z:0.0}) ammo={sam.ammoType.shortname} stack={stack} slots={inventory.capacity} loaded={loaded}");
                 }
-                Puts($"Tower SAM site: ammo={sam.ammoType.shortname} loaded={loaded}");
+                else
+                {
+                    Puts($"Tower SAM: pos=({pos.x:0.0},{pos.z:0.0}) inventory={(inventory != null)} ammoType={(sam.ammoType != null ? sam.ammoType.shortname : "null")}");
+                }
+                _tower.Add(sam);
+                _towerFurniture.Add(sam);
             }
-            else
-            {
-                Puts($"Tower SAM site: inventory={(inventory != null)} ammoType={(sam.ammoType != null ? sam.ammoType.shortname : "null")}");
-            }
-            _tower.Add(sam);
-            _towerFurniture.Add(sam);
         }
 
         private void SpawnWindowBars(Vector3 position, float yaw)

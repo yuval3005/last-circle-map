@@ -38,6 +38,7 @@ namespace Oxide.Plugins
         private Timer _vignetteTimer;
         private Timer _decayTimer;
         private Timer _airdropTimer;
+        private Timer _animalTimer;
         private int _decayTicks;
         private int _lootDay;
         private bool _shrinkWarned;
@@ -183,6 +184,7 @@ namespace Oxide.Plugins
             _decayTimer = timer.Every(Mathf.Max(10f, _config.SafeZoneDecayIntervalSeconds), ApplySafeZoneDecay);
             if (_config.AirdropIntervalMinutes > 0f)
                 _airdropTimer = timer.Every(_config.AirdropIntervalMinutes * 60f, SpawnZoneAirdrop);
+            _animalTimer = timer.Every(30f, EnsureSafeZoneAnimals);
             if (_config.ZoneSphereEnabled)
                 Puts("PvP zone sphere enabled.");
             UpdatePhase();
@@ -207,6 +209,8 @@ namespace Oxide.Plugins
                 _decayTimer.Destroy();
             if (_airdropTimer != null)
                 _airdropTimer.Destroy();
+            if (_animalTimer != null)
+                _animalTimer.Destroy();
             if (_zoneSphere != null && !_zoneSphere.IsDestroyed)
                 _zoneSphere.Kill();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
@@ -1493,6 +1497,46 @@ namespace Oxide.Plugins
                     Dbg($"vehicle killed before day {_config.VehicleSpawnUnlockDay}: {entity.ShortPrefabName}");
                     NextTick(() => { if (entity != null && !entity.IsDestroyed) entity.Kill(); });
                 }
+            }
+        }
+
+        private const int SafeZoneAnimalTarget = 6;
+        private static readonly string[] DangerousAnimalPrefabs =
+        {
+            "assets/rust.ai/agents/bear/bear.prefab",
+            "assets/rust.ai/agents/wolf/wolf.prefab",
+            "assets/rust.ai/agents/boar/boar.prefab"
+        };
+
+        // Keep dangerous animals living in the safe zone (outside the PvP circle): top up to 6 outside.
+        // Any that end up inside the circle anyway are killed by OnEntitySpawned.
+        private void EnsureSafeZoneAnimals()
+        {
+            var radius = GetPhase().Radius;
+            var outside = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                var a = ent as BaseAnimalNPC;
+                if (a == null || a.IsDestroyed || !IsDangerousAnimal(a)) continue;
+                var p = a.transform.position;
+                if (Mathf.Sqrt(p.x * p.x + p.z * p.z) > radius) outside++;
+            }
+            if (outside >= SafeZoneAnimalTarget) return;
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                var angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                var r = Mathf.Min(_mapRadius * 0.92f, radius * UnityEngine.Random.Range(1.15f, 1.5f));
+                var point = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+                var h = TerrainMeta.HeightMap.GetHeight(point);
+                if (h <= TerrainMeta.WaterMap.GetHeight(point) + 1f) continue;
+                point.y = h + 0.2f;
+                var prefab = DangerousAnimalPrefabs[UnityEngine.Random.Range(0, DangerousAnimalPrefabs.Length)];
+                var ent = GameManager.server.CreateEntity(prefab, point, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+                if (ent == null) continue;
+                ent.enableSaving = false;
+                ent.Spawn();
+                Dbg($"safe-zone animal spawned: {prefab} at ({point.x:0},{point.z:0}) r={r:0}");
+                return;
             }
         }
 
