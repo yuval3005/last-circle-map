@@ -32,14 +32,17 @@ Splat/topology: plaza (`r < 42 m`) dirt; plots and streets dirt; fields grass; t
   road topology; street distance is used for all placement checks.
 - **Anchors** (sector centre = street angle + 30°, yaw = sector angle, radius = 65 + clearance):
 
-| Sector | Building | Clearance | r |
-| --- | --- | --- | --- |
-| 30° | apartment_complex_b_large | 60 | 127 |
-| 90° | warehouse | 35 | 100 |
-| 150° | supermarket_1 | 45 | 110 |
-| 210° | gas_station_1 | 50 | 115 |
-| 270° | apartment_complex_b_small | 45 | 110 |
-| 330° | apartment_complex_b_small | 45 | 110 |
+| Sector | Building | Clearance | r | YOffset |
+| --- | --- | --- | --- | --- |
+| 30° | gas_station_1 | 30 | 95 | -3.00 |
+| 90° | satellite_dish | 24 | 89 | -0.01 |
+| 150° | sphere_tank | 18 | 83 | -0.71 |
+| 210° | mining_quarry_a | 24 | 89 | 0.00 |
+| 270° | radtown_1 | 28 | 93 | -0.21 |
+| 330° | water_well_a | 10 | 75 | 0.00 |
+
+YOffset is the native placement dy measured in-world (`lastcircle.monumentbounds`); prefab
+pivots are not at the base for every monument. Anchors hold 4 crates each (24 total).
 
 - **Cabin blocks**: 3 portacabins per sector — target slots (sector −13°, r 155),
   (+13°, r 185), (centre, r 215); placed by collision/street search; types cycle the six

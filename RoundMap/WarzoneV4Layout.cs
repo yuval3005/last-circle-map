@@ -20,14 +20,16 @@ internal sealed class WarzoneV4Layout : IArenaLayout
 
     private static readonly float[] StreetAngles = { 0f, 60f, 120f, 180f, 240f, 300f };
     // Anchor buildings: one per sector, sector centre = street angle + 30 deg.
-    private static readonly (uint Id, float Clearance)[] AnchorTypes =
+    // Small single-family prefabs only. YOffset = native placement dy measured in-world
+    // (lastcircle.monumentbounds): prefab pivot is not at the base for every monument.
+    private static readonly (uint Id, float Clearance, float YOffset)[] AnchorTypes =
     {
-        (3257319375u, 50f), // radtown_small_3
-        (891304283u, 35f),  // warehouse
-        (4255620866u, 45f), // supermarket_1
-        (2200048243u, 45f), // junkyard_1
-        (610633799u, 25f),  // lighthouse
-        (2250041975u, 30f)  // stables_a
+        (973576591u, 30f, -3.00f),  // gas_station_1 (slabs sit 3 m above pivot)
+        (182769745u, 24f, -0.01f),  // satellite_dish
+        (3903103539u, 18f, -0.71f), // sphere_tank
+        (2148214341u, 24f, 0f),     // mining_quarry_a
+        (400079324u, 28f, -0.21f),  // radtown_1
+        (3653679896u, 10f, 0f)      // water_well_a
     };
     private const uint SpotlightPrefab = 2203649450u; // plight.spotlight.on.warm (always-on content light)
     private static readonly (uint Id, float Clearance)[] CabinTypes =
@@ -98,11 +100,9 @@ internal sealed class WarzoneV4Layout : IArenaLayout
             double angle = (30 + 60 * k) * Math.PI / 180;
             float radius = MathF.Max(RingStreetRadius + RoadHalfWidth + type.Clearance + 2f,
                 2f * (type.Clearance + 3f) + 1f);
-            // gas_station_1 pivots ~3 m above its forecourt slabs (measured: slabs y=98.34 vs terrain 95.31).
-            float y = type.Id == 973576591u ? -3.0f : 0f;
             Buildings.Add(new TownPrefab(type.Id, "Monument",
                 (float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)),
-                30f + 60f * k, type.Clearance, y));
+                30f + 60f * k, type.Clearance, type.YOffset));
         }
     }
 
@@ -161,8 +161,8 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         var items = new List<(TownPoint Point, float Rotation, uint BuildingId)>();
         var counts = new Dictionary<uint, int>
         {
-            { 3257319375u, 4 }, { 891304283u, 4 }, { 4255620866u, 6 }, { 2200048243u, 4 },
-            { 610633799u, 3 }, { 2250041975u, 3 }
+            { 973576591u, 4 }, { 182769745u, 4 }, { 3903103539u, 4 },
+            { 2148214341u, 4 }, { 400079324u, 4 }, { 3653679896u, 4 }
         };
         foreach (var building in Buildings)
         {
@@ -368,12 +368,12 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         File.WriteAllText(path, json);
     }
 
-    private static IEnumerable<TownPoint> GroundRing(float radius)
+    private static IEnumerable<TownPoint> GroundRing(float radius, float y = 0f)
     {
         for (int i = 0; i < 8; i++)
         {
             double a = i * Math.PI / 4;
-            yield return new TownPoint((float)(radius * Math.Cos(a)), 0f, (float)(radius * Math.Sin(a)));
+            yield return new TownPoint((float)(radius * Math.Cos(a)), y, (float)(radius * Math.Sin(a)));
         }
     }
 
@@ -427,6 +427,16 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     {
         switch (id)
         {
+            case 182769745: // satellite_dish: ground ring inside the plot (local y cancels building.YOffset)
+                return GroundRing(18f, 0.01f);
+            case 3903103539: // sphere_tank
+                return GroundRing(14f, 0.71f);
+            case 2148214341: // mining_quarry_a
+                return GroundRing(19f);
+            case 400079324: // radtown_1
+                return GroundRing(22f, 0.21f);
+            case 3653679896: // water_well_a
+                return GroundRing(8f);
             case 3257319375: // radtown_small_3: 8 ground points on a 40 m ring inside the plot
                 return GroundRing(40f);
             case 2200048243: // junkyard_1

@@ -37,7 +37,7 @@ DOTNET_ROLL_FORWARD=LatestMajor dotnet run --project RoundMap/RoundMap.csproj -c
   RoundMap/WarzoneV4/lastcircle-warzone-v4.map --warzone-v4
 ```
 
-Expected last lines: `24 buildings, 836 decorations, 48 loot sites` and the prefab cleanup counts.
+Expected last lines: `Native town: 24 buildings, 836 decorations, 48 managed loot positions.` and `removed 1385 prefab records; clipped 1 paths`.
 Failures seen and what they mean:
 
 - `The provided file path does not exist: RoundMap.csproj` → the project path is `RoundMap/RoundMap.csproj`.
@@ -183,9 +183,10 @@ Client side (screenshots — never text-only):
 ## 7. Known-bugs ledger (as of 2026-12-20)
 
 Open — must be fixed before the map can be called bug-free:
-- **Anchors too big, broken meshes** — the six anchors (radtown_small_3, warehouse, supermarket_1,
-  junkyard_1, lighthouse, stables_a) are being replaced with small prefabs + measured Y offsets
-  (`docs/PLAN_REWORK_V4_PLUGINS.md` §1).
+- **Anchors rework** — new small anchors are baked in (gas_station_1, satellite_dish, sphere_tank,
+  mining_quarry_a, radtown_1, water_well_a) with measured Y offsets from the native placement dy
+  (`lastcircle.monumentbounds`), but the in-client screenshot pass of the six anchors is still
+  pending (server boot validation must pass first).
 - **Stair landing lip at floors 6→7 and 11→12** — geometry suggests a 0.2–0.3 m lip; not walked yet.
 - **Dynamic loot / airdrop use terrain height only** — no walkable raycast; a crate can land inside
   a rock/building prefab.

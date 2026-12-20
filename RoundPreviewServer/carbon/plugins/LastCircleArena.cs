@@ -426,6 +426,119 @@ namespace Oxide.Plugins
             arg.ReplyWith("sockets written");
         }
 
+        [ConsoleCommand("lastcircle.lighttest")]
+        private void ConsoleLightTest(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            float x = 30f, z = 30f, yaw = 0f;
+            if (arg.Args != null && arg.Args.Length >= 3)
+            {
+                float.TryParse(arg.Args[0].ToString(), out x);
+                float.TryParse(arg.Args[1].ToString(), out z);
+                float.TryParse(arg.Args[2].ToString(), out yaw);
+            }
+            var pos = new Vector3(x, TerrainMeta.HeightMap.GetHeight(new Vector3(x, 0f, z)) + 1.2f, z);
+            var ent = GameManager.server.CreateEntity("assets/prefabs/deployable/search light/searchlight.deployed.prefab", pos, Quaternion.Euler(0f, yaw, 0f));
+            if (ent == null) { arg.ReplyWith("create failed"); return; }
+            ent.enableSaving = false;
+            ent.Spawn();
+            ent.SetFlag(BaseEntity.Flags.On, true);
+            ent.SendNetworkUpdate();
+            Puts($"lighttest searchlight spawned at {x},{z} yaw={yaw} on={ent.HasFlag(BaseEntity.Flags.On)} type={ent.GetType().Name}");
+            arg.ReplyWith("lighttest spawned");
+        }
+
+        [ConsoleCommand("lastcircle.prefabbounds")]
+        private void ConsolePrefabBounds(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 1) { arg.ReplyWith("Usage: lastcircle.prefabbounds <prefab-path|prefab-id>"); return; }
+            var raw = arg.Args[0].ToString().Trim();
+            uint numericId;
+            if (uint.TryParse(raw, out numericId))
+            {
+                var mapped = StringPool.Get(numericId);
+                Puts($"prefabbounds id {numericId} -> StringPool '{mapped ?? "(null)"}'");
+                if (!string.IsNullOrEmpty(mapped)) raw = mapped;
+            }
+            var path = raw;
+            var go = GameManager.server.FindPrefab(path);
+            if (go == null) { Puts("prefabbounds: prefab not found: " + path); arg.ReplyWith("prefab not found: " + path); return; }
+            var pos = new Vector3(2000f, 400f, 2000f);
+            BaseEntity ent = GameManager.server.CreateEntity(path, pos, Quaternion.identity);
+            GameObject root;
+            if (ent != null)
+            {
+                ent.enableSaving = false;
+                ent.Spawn();
+                root = ent.gameObject;
+            }
+            else
+            {
+                root = UnityEngine.Object.Instantiate(go, pos, Quaternion.identity);
+            }
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            var max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            var used = 0;
+            foreach (var r in renderers)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                var b = r.bounds;
+                min = Vector3.Min(min, b.min);
+                max = Vector3.Max(max, b.max);
+                used++;
+            }
+            if (used > 0)
+            {
+                var s = max - min;
+                var c = (min + max) * 0.5f - pos;
+                Puts($"prefabbounds {path}: ent={(ent == null ? "null" : ent.GetType().Name)} prefabID={(ent == null ? 0u : ent.prefabID)} renderers={used} size=({s.x:0.00},{s.y:0.00},{s.z:0.00}) centerRel=({c.x:0.00},{c.y:0.00},{c.z:0.00}) minY={min.y - pos.y:0.00} maxY={max.y - pos.y:0.00} minRel=({min.x - pos.x:0.00},{min.y - pos.y:0.00},{min.z - pos.z:0.00}) maxRel=({max.x - pos.x:0.00},{max.y - pos.y:0.00},{max.z - pos.z:0.00})");
+            }
+            else
+            {
+                Puts($"prefabbounds {path}: no renderers found (ent={(ent == null ? "null" : ent.GetType().Name)})");
+            }
+            if (ent != null) ent.Kill();
+            else UnityEngine.Object.Destroy(root);
+            arg.ReplyWith("prefabbounds written");
+        }
+
+        [ConsoleCommand("lastcircle.monumentbounds")]
+        private void ConsoleMonumentBounds(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 1) { arg.ReplyWith("Usage: lastcircle.monumentbounds <name substring>"); return; }
+            var key = arg.Args[0].ToString().Trim().ToLowerInvariant();
+            if (TerrainMeta.Path == null || TerrainMeta.Path.Monuments == null) { arg.ReplyWith("no monument list"); return; }
+            var found = 0;
+            foreach (var m in TerrainMeta.Path.Monuments)
+            {
+                if (m == null || string.IsNullOrEmpty(m.name)) continue;
+                if (!m.name.ToLowerInvariant().Contains(key)) continue;
+                var pos = m.transform.position;
+                var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                var max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+                var used = 0;
+                foreach (var r in m.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || r is ParticleSystemRenderer) continue;
+                    var b = r.bounds;
+                    min = Vector3.Min(min, b.min);
+                    max = Vector3.Max(max, b.max);
+                    used++;
+                }
+                var th = TerrainMeta.HeightMap.GetHeight(pos);
+                if (used == 0) { Puts($"monumentbounds {m.name}: no renderers, at ({pos.x:0.0},{pos.y:0.00},{pos.z:0.0}) terrain={th:0.00} dy={pos.y - th:0.00}"); found++; continue; }
+                var sz = max - min;
+                var c = (min + max) * 0.5f - pos;
+                Puts($"monumentbounds {m.name} at ({pos.x:0.0},{pos.y:0.00},{pos.z:0.0}) renderers={used} size=({sz.x:0.00},{sz.y:0.00},{sz.z:0.00}) centerRel=({c.x:0.00},{c.y:0.00},{c.z:0.00}) minY={min.y - pos.y:0.00} maxY={max.y - pos.y:0.00} minRel=({min.x - pos.x:0.00},{min.y - pos.y:0.00},{min.z - pos.z:0.00}) maxRel=({max.x - pos.x:0.00},{max.y - pos.y:0.00},{max.z - pos.z:0.00})");
+                found++;
+            }
+            Puts($"monumentbounds '{key}': {found} matches");
+            arg.ReplyWith("monumentbounds written");
+        }
+
         [ConsoleCommand("lastcircle.doorbreak")]
         private void ConsoleDoorBreak(ConsoleSystem.Arg arg)
         {
