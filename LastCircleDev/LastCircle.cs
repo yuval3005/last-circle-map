@@ -33,6 +33,7 @@ namespace Oxide.Plugins
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
+        private const string SafeVignetteName = "LastCircle.SafeVignette";
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -71,6 +72,7 @@ namespace Oxide.Plugins
             public float PvpVignetteOpacity = 0.8f;
             public float PvpVignetteHoldSeconds = 3f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
+            public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=1";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
@@ -82,6 +84,7 @@ namespace Oxide.Plugins
             public DateTime GraceUntil;
             public DateTime OutsideSince;
             public DateTime VignetteOffAt;
+            public DateTime SafeVignetteOffAt;
             public int LastCountdownSec = -1;
         }
 
@@ -166,6 +169,7 @@ namespace Oxide.Plugins
             {
                 CuiHelper.DestroyUi(player, HudName);
                 CuiHelper.DestroyUi(player, VignetteName);
+                CuiHelper.DestroyUi(player, SafeVignetteName);
             }
         }
 
@@ -509,6 +513,8 @@ namespace Oxide.Plugins
                             state.VignetteOffAt = DateTime.MinValue;
                             SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
                             SetVignette(player, 0f);
+                            SetSafeVignette(player, 0f);
+                            state.SafeVignetteOffAt = DateTime.MinValue;
                         }
                         else
                         {
@@ -516,6 +522,8 @@ namespace Oxide.Plugins
                             SendToast(player, 1, "You entered the PvP zone - PvP is active!");
                             SetVignette(player, 1f);
                             state.VignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
+                            SetSafeVignette(player, 0f);
+                            state.SafeVignetteOffAt = DateTime.MinValue;
                             if (_config.PvpSoundEnabled)
                                 SendPvpSound(player);
                         }
@@ -527,6 +535,8 @@ namespace Oxide.Plugins
                         state.OutsideSince = now;
                         state.VignetteOffAt = DateTime.MinValue;
                         SetVignette(player, 0f);
+                        SetSafeVignette(player, 1f);
+                        state.SafeVignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
                         SendToast(player, 0, "You left the PvP zone - you are safe.");
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
@@ -561,6 +571,11 @@ namespace Oxide.Plugins
                 {
                     state.VignetteOffAt = DateTime.MinValue;
                     SetVignette(player, 0f);
+                }
+                if (state.SafeVignetteOffAt != DateTime.MinValue && now >= state.SafeVignetteOffAt)
+                {
+                    state.SafeVignetteOffAt = DateTime.MinValue;
+                    SetSafeVignette(player, 0f);
                 }
             }
         }
@@ -613,6 +628,25 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(player, ui);
         }
 
+        private void SetSafeVignette(BasePlayer player, float strength)
+        {
+            if (!_config.PvpVignetteEnabled || string.IsNullOrWhiteSpace(_config.PvpSafeVignetteUrl))
+                return;
+            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength);
+            var ui = new CuiElementContainer();
+            ui.Add(new CuiElement
+            {
+                Name = SafeVignetteName,
+                Parent = "Overlay",
+                Update = true,
+                Components =
+                {
+                    new CuiRawImageComponent { Color = "1 1 1 " + alpha.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), BlocksRaycast = false }
+                }
+            });
+            CuiHelper.AddUi(player, ui);
+        }
+
         private void PreloadVignette(BasePlayer player)
         {
             if (!_config.PvpVignetteEnabled || string.IsNullOrEmpty(_config.PvpVignetteUrl))
@@ -630,6 +664,22 @@ namespace Oxide.Plugins
                 }
             });
             CuiHelper.AddUi(player, ui);
+            if (!string.IsNullOrWhiteSpace(_config.PvpSafeVignetteUrl))
+            {
+                CuiHelper.DestroyUi(player, SafeVignetteName);
+                var safeUi = new CuiElementContainer();
+                safeUi.Add(new CuiElement
+                {
+                    Name = SafeVignetteName,
+                    Parent = "Overlay",
+                    Components =
+                    {
+                        new CuiRawImageComponent { Url = _config.PvpSafeVignetteUrl, Color = "1 1 1 0", BlocksRaycast = false },
+                        new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }
+                });
+                CuiHelper.AddUi(player, safeUi);
+            }
         }
 
         private void ShowHud(BasePlayer player, Phase phase)
