@@ -22,6 +22,10 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, string> _playerTeams = new Dictionary<ulong, string>();
         private readonly Dictionary<string, bool> _alive = new Dictionary<string, bool>();
         private bool _winnerDeclared;
+        private bool _firstBloodAnnounced;
+        private readonly Dictionary<ulong, int> _killStreaks = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, bool> _tcInsideState = new Dictionary<ulong, bool>();
+        private int _tcSwallowedCount;
         private MatchData _matchData;
         private HudPreferences _hudPreferences;
         private MapMarkerGenericRadius _zoneMarker;
@@ -52,6 +56,7 @@ namespace Oxide.Plugins
             public float DayDurationMinutes = 60f;
             public float NightDurationMinutes = 30f;
             public string NightMovement = "Hold";
+            public float NightShrinkScale = 0.5f;
             public float InitialRadiusFraction = 0.08f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
@@ -203,8 +208,11 @@ namespace Oxide.Plugins
             if (Math.Abs(_config.DayEndRadiusFractions[3] - 1f) > 0.0001f)
                 throw new InvalidOperationException("The fourth day radius must be 1.0 so the zone eventually covers the whole map.");
             if (!string.Equals(_config.NightMovement, "Hold", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("NightMovement must be either Hold or Continue.");
+                !string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(_config.NightMovement, "Slow", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("NightMovement must be Hold, Continue or Slow.");
+            if (_config.NightShrinkScale <= 0f || _config.NightShrinkScale > 1f)
+                throw new InvalidOperationException("NightShrinkScale must be in (0, 1].");
             if (_config.SpawnBandGapFraction < 0f || _config.SpawnBandWidthFraction <= 0f)
                 throw new InvalidOperationException("Spawn band gap cannot be negative and its width must be positive.");
             if (_config.SpawnProtectionSeconds < 0f || _config.PhaseUpdateSeconds <= 0f)
@@ -292,6 +300,10 @@ namespace Oxide.Plugins
             _announcedDay = -1;
             _announcedNight = false;
             _winnerDeclared = false;
+            _firstBloodAnnounced = false;
+            _killStreaks.Clear();
+            _tcInsideState.Clear();
+            _tcSwallowedCount = 0;
             _spawnProtection.Clear();
             _playerTeams.Clear();
             _alive.Clear();
@@ -318,11 +330,13 @@ namespace Oxide.Plugins
             UpdateZoneSphere(phase);
             foreach (var player in BasePlayer.activePlayerList)
                 ShowHud(player, phase);
+            UpdateTcZoneNotifications(phase);
+
             if (phase.Day != _announcedDay || phase.IsNight != _announcedNight)
             {
                 _announcedDay = phase.Day;
                 _announcedNight = phase.IsNight;
-                PrintToChat($"<color=#f0ad4e>Last Circle:</color> Day {phase.Day}{(phase.IsNight ? " night" : "")} — PvP radius {phase.Radius:0}m.");
+                PrintToChat($"<color=#f0ad4e>Last Circle:</color> Day {phase.Day}{(phase.IsNight ? " night" : "")} — PvP radius {phase.Radius:0}m, {CountPvpPlayers()} inside.");
             }
 
             if (phase.Radius >= _mapRadius * 0.999f)
@@ -402,14 +416,23 @@ namespace Oxide.Plugins
             var isNight = withinCycle >= daySeconds && nightSeconds > 0d;
             var startFraction = dayIndex == 0 ? _config.InitialRadiusFraction : _config.DayEndRadiusFractions[dayIndex - 1];
             var endFraction = _config.DayEndRadiusFractions[dayIndex];
-            var progressDuration = string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase)
-                ? cycleSeconds
-                : daySeconds;
-            var progress = progressDuration <= 0d ? 1f : (float)Math.Min(1d, withinCycle / progressDuration);
-            var fraction = Mathf.Lerp(startFraction, endFraction, progress);
+            double progress;
+            if (string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase))
+                progress = cycleSeconds <= 0d ? 1d : Math.Min(1d, withinCycle / cycleSeconds);
+            else if (string.Equals(_config.NightMovement, "Slow", StringComparison.OrdinalIgnoreCase))
+            {
+                var slow = Math.Max(0.05d, Math.Min(1d, _config.NightShrinkScale));
+                var effective = withinCycle <= daySeconds ? withinCycle : daySeconds + (withinCycle - daySeconds) * slow;
+                var total = daySeconds + nightSeconds * slow;
+                progress = total <= 0d ? 1d : Math.Min(1d, effective / total);
+            }
+            else
+                progress = daySeconds <= 0d ? 1d : Math.Min(1d, withinCycle / daySeconds);
+            var fraction = Mathf.Lerp(startFraction, endFraction, (float)progress);
 
-            bool continues = string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase);
-            bool final = dayIndex == 3 && progress >= 1f;
+            bool continues = string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(_config.NightMovement, "Slow", StringComparison.OrdinalIgnoreCase);
+            bool final = dayIndex == 3 && progress >= 1d;
             return new Phase
             {
                 Day = dayIndex + 1,
@@ -497,6 +520,55 @@ namespace Oxide.Plugins
             }
             _zoneSphere.LerpRadiusTo(phase.Radius, 4f);
             _zoneSphere.SendNetworkUpdate();
+        }
+
+        private int CountPvpPlayers()
+        {
+            var count = 0;
+            foreach (var entry in _pvpState)
+            {
+                if (entry.Value.Inside && entry.Value.Active)
+                    count++;
+            }
+            return count;
+        }
+
+        private void UpdateTcZoneNotifications(Phase phase)
+        {
+            foreach (var entity in BaseNetworkable.serverEntities)
+            {
+                var tc = entity as BuildingPrivlidge;
+                if (tc == null || tc.net == null)
+                    continue;
+                var id = tc.net.ID.Value;
+                var inside = IsInside(tc.transform.position, phase.Radius);
+                bool previous;
+                if (_tcInsideState.TryGetValue(id, out previous))
+                {
+                    if (previous != inside)
+                    {
+                        _tcInsideState[id] = inside;
+                        if (inside)
+                        {
+                            _tcSwallowedCount++;
+                            PrintToChat($"<color=#c74c4c>Last Circle:</color> A Tool Cupboard was swallowed by the PvP zone — its base is now raidable.");
+                            var owner = BasePlayer.FindByID(tc.OwnerID);
+                            if (owner != null)
+                                owner.ChatMessage("Your Tool Cupboard is now inside the PvP zone — your base is raidable.");
+                        }
+                        else
+                        {
+                            var owner = BasePlayer.FindByID(tc.OwnerID);
+                            if (owner != null)
+                                owner.ChatMessage("Your Tool Cupboard is outside the PvP zone — your base is protected again.");
+                        }
+                    }
+                }
+                else
+                {
+                    _tcInsideState[id] = inside;
+                }
+            }
         }
 
         private void UpdatePvpState()
@@ -769,7 +841,7 @@ namespace Oxide.Plugins
             }
             ui.Add(new CuiLabel
             {
-                Text = { BlocksRaycast = false, Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
+                Text = { BlocksRaycast = false, Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#9ed8ff>In PvP now: {CountPvpPlayers()}</color>\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
                 RectTransform = { AnchorMin = "0.04 0.04", AnchorMax = "0.98 0.96" }
             }, HudName);
             CuiHelper.AddUi(player, ui);
@@ -811,9 +883,26 @@ namespace Oxide.Plugins
 
         private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
         {
-            var victim = entity as BasePlayer;
             var attacker = info == null ? null : info.InitiatorPlayer;
-            if (victim == null || attacker == null || victim.IsNpc || attacker.IsNpc)
+            var victim = entity as BasePlayer;
+            if (victim == null)
+            {
+                // TC-based base protection: a structure whose Tool Cupboard is outside the
+                // PvP zone cannot be damaged by other players (owners/auth stay allowed).
+                if (entity == null)
+                    return null;
+                var tc = entity.GetBuildingPrivilege();
+                if (tc != null && !IsInside(tc.transform.position, GetPhase().Radius))
+                {
+                    var authed = attacker != null && !attacker.IsNpc && tc.IsAuthed(attacker);
+                    var isDecay = info != null && info.damageTypes != null &&
+                                  info.damageTypes.GetMajorityDamageType() == Rust.DamageType.Decay;
+                    if (!authed && !isDecay)
+                        return true;
+                }
+                return null;
+            }
+            if (attacker == null || victim.IsNpc || attacker.IsNpc)
                 return null;
 
             var now = DateTime.UtcNow;
@@ -881,6 +970,27 @@ namespace Oxide.Plugins
         {
             if (player == null || player.IsNpc)
                 return;
+            var killer = info == null ? null : info.InitiatorPlayer;
+            PvpState victimPvp;
+            if (_pvpState.TryGetValue(player.userID, out victimPvp) && victimPvp.Inside && victimPvp.Active &&
+                killer != null && killer != player && !killer.IsNpc)
+            {
+                int streak;
+                _killStreaks.TryGetValue(killer.userID, out streak);
+                streak++;
+                _killStreaks[killer.userID] = streak;
+                if (!_firstBloodAnnounced)
+                {
+                    _firstBloodAnnounced = true;
+                    PrintToChat($"<color=#ffbd59>Last Circle:</color> First blood — {killer.displayName} killed {player.displayName} in the PvP zone.");
+                }
+                else
+                {
+                    PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {player.displayName} in the PvP zone. Kill streak: {streak}.");
+                }
+                if (streak == 3 || streak == 5 || streak == 10)
+                    PrintToChat($"<color=#ffbd59>Last Circle:</color> {killer.displayName} is on a {streak}-kill streak inside the PvP zone!");
+            }
             var team = GetTeam(player);
             if (team.RespawnsDisabled)
             {

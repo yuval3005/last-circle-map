@@ -1,7 +1,7 @@
 {
   "DayDurationMinutes": 60.0,
   "NightDurationMinutes": 30.0,
-  "NightMovement": "Hold",
+  "NightMovement": "Slow",
   "InitialRadiusFraction": 0.046296296296296294,
   "DayEndRadiusFractions": [
     0.25,
@@ -33,5 +33,6 @@
   "PvpSafeVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/807229fd421aa3c04cc43a756f1c6a2dbf29f7d0/ui/safe-vignette.png",
   "PvpVignetteFadeSeconds": 1.2,
   "PvpSafeVignetteStrength": 1.0,
-  "PvpVignetteNightScale": 0.4
+  "PvpVignetteNightScale": 0.4,
+  "NightShrinkScale": 0.5
 }

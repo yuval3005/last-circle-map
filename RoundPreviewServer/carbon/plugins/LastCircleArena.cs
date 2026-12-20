@@ -387,7 +387,10 @@ namespace Oxide.Plugins
                 }
                 else
                     position.y = height + 0.2f;
-                var entity = GameManager.server.CreateEntity(i < 8 ? EliteCrate : BasicCrate, position, rotation) as LootContainer;
+                // Loot quality by radius: elite crates only near the centre, basic everywhere else.
+                var radial = Mathf.Sqrt(position.x * position.x + position.z * position.z);
+                var prefab = radial <= 90f ? EliteCrate : BasicCrate;
+                var entity = GameManager.server.CreateEntity(prefab, position, rotation) as LootContainer;
                 if (entity == null)
                 {
                     PrintError($"Could not create arena crate {i}.");
