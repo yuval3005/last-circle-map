@@ -16,7 +16,7 @@
   "FireRingScale": 8.0,
   "PvpToastEnabled": true,
   "PvpVignetteEnabled": true,
-  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/5e7163c206115e4f549f3d4eca8ef76f2fd93280/ui/pvp-vignette.png",
+  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/06d8b3ea37f39620740eb4756efaacc0708b2cdb/ui/pvp-vignette.png",
   "ZoneSphereEnabled": false,
   "ZoneSpherePrefab": "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab"
 }

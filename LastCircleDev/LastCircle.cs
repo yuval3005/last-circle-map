@@ -63,7 +63,7 @@ namespace Oxide.Plugins
             public float FireRingScale = 8f;
             public bool PvpToastEnabled = true;
             public bool PvpVignetteEnabled = true;
-            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/5e7163c206115e4f549f3d4eca8ef76f2fd93280/ui/pvp-vignette.png";
+            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/06d8b3ea37f39620740eb4756efaacc0708b2cdb/ui/pvp-vignette.png";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
