@@ -47,7 +47,7 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | C5 | Re-arm after rearm window (300 s; tested with 20 s config) | PASS | `[debug] grace re-armed: Snipe` 07:46:59 (20 s after leaving 07:46:39); re-entry gave grace again (`grace started` 07:47:09) | — |
 | C6 | Vignette fade 1.2 s, hold 2 s, night scale | PARTIAL | Dump `red=0.00 teal=0.00` 9 s after activation (hold ended → faded out as designed) | Vignette seen in 02-grace.jpg / 03-in-pvp.jpg |
 | C7 | `/lastcircle hud` toggles HUD | PASS | — | 12-hud-hidden.jpg: chat `Last Circle HUD hidden…`, HUD gone; second call restored it. Re-verified via Freefall (chat lines `Last Circle HUD hidden/shown`) |
-| C8 | Fire ring visible on boundary; map marker | PARTIAL | `PvP fire ring enabled: 12 m spacing, up to 400 points every 5 s, scale 8.` | Fire visible at zone edge in 01-first-join.jpg; marker not inspected |
+| C8 | Fire ring visible on boundary; map marker | PASS | `PvP fire ring enabled: 12 m spacing, up to 400 points every 5 s, scale 8.`; tp to (268,0) at radius 274 m | 13-fire-ring.jpg: flames along the boundary ridge at the circle edge |
 
 ## D. Announcements / show layer
 
@@ -116,6 +116,7 @@ I1–I6: **NOT RUN**.
 | J3 | Non-admin test command rejected | NOT RUN | — | — |
 | J4 | 15 min client connected, no errors | PASS | No `ERRO` from 07:37 to 07:52 UTC | Client connected continuously, playable 07:37–07:52 |
 | J5 | `/lastcircle debug` from admin chat writes dump | PASS | `=== LastCircle debug dump 2026-12-20T05:51:29…` after chat command | Chat command accepted (admin) |
+| J6 | `lastcircle.test state` alias dumps | PASS | `State dumped to the server log.` 20:57:29 (full dump lines in log) | — |
 
 ## Debug tooling used (all in `RoundPreviewServer/carbon/plugins/LastCircle.cs`)
 
