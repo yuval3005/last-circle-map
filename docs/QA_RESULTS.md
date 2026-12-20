@@ -42,7 +42,7 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | --- | --- | --- | --- | --- |
 | C1 | Walk in: 10→0 toasts, HUD GRACE line, red vignette, active at 0 | PASS | `[debug] grace started: Snipe (10s)` 07:46:21; `[debug] PvP active after grace: Snipe` 07:46:31 | 02-grace.jpg: HUD `GRACE - PVP IN 8s`, toast `PVP STARTS IN 8S`, red vignette |
 | C2 | Grace state in dump (`inside=True active=False graceLeft=…`) | PARTIAL | Dump 07:38:46 showed `inside=True active=True graceLeft=0.0 hasGrace=False` (after), grace transitions logged | Toast countdown visible (02-grace.jpg) |
-| C3 | Leave mid-grace cancels countdown, grace stays available | NOT RUN | — | — |
+| C3 | Leave mid-grace cancels countdown, grace stays available | PASS | `grace started: Snipe (10s)` 20:58:48 → `after 3` tp out 20:58:52 → `left PvP zone: Snipe`; dump 20:58:58: `inside=False active=False hasGrace=True outsideFor=6` | No activation toast (hidden by leaving); HUD outside |
 | C4 | Leave after active: toast, blue vignette, HUD OUTSIDE | PASS | `[debug] left PvP zone: Snipe` 07:39:01 and 07:46:39 | 04-left-zone.jpg: toast `YOU LEFT THE PVP ZONE - YOU ARE SAFE.`, HUD `OUTSIDE THE PVP ZONE` |
 | C5 | Re-arm after rearm window (300 s; tested with 20 s config) | PASS | `[debug] grace re-armed: Snipe` 07:46:59 (20 s after leaving 07:46:39); re-entry gave grace again (`grace started` 07:47:09) | — |
 | C6 | Vignette fade 1.2 s, hold 2 s, night scale | PARTIAL | Dump `red=0.00 teal=0.00` 9 s after activation (hold ended → faded out as designed) | Vignette seen in 02-grace.jpg / 03-in-pvp.jpg |
@@ -122,7 +122,7 @@ I1–I6: **NOT RUN**.
 
 - `lastcircle.dump` / `lastcircle.test state` — phase, config summary, flags, per-player PvP state
   (`inside/active/graceLeft/hasGrace/outsideFor/prot/streak/multi/red/teal`), team lines.
-- `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim>`
+- `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim> | after <seconds> <sub…>` (delayed subcommand, for timed sequences)
 - `/lastcircle status | hud | tc | debug`
 - `DebugLogEnabled` → `[debug]` lines for grace start / PvP active / left zone / re-arm / banner shown.
 - `BannerSeconds` config (default 3.2).

@@ -383,13 +383,27 @@ namespace Oxide.Plugins
             var args = arg.Args;
             if (args == null || args.Length == 0)
             {
-                arg.ReplyWith("Usage: lastcircle.test <skip | state | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killerId> <victimId>>");
+                arg.ReplyWith("Usage: lastcircle.test <skip | state | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killerId> <victimId> | after <seconds> <subcommand>>");
                 return;
             }
             var parts = new string[args.Length];
             for (var i = 0; i < args.Length; i++)
                 parts[i] = args[i].ToString();
             var sub = parts[0].ToLowerInvariant();
+            if (sub == "after")
+            {
+                if (parts.Length < 3) { arg.ReplyWith("Usage: lastcircle.test after <seconds> <subcommand ...>"); return; }
+                float delay;
+                if (!float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out delay) || delay < 0f)
+                {
+                    arg.ReplyWith("Invalid delay.");
+                    return;
+                }
+                var rest = string.Join(" ", parts, 2, parts.Length - 2);
+                timer.Once(delay, () => ConsoleSystem.Run(ConsoleSystem.Option.Server, "lastcircle.test " + rest));
+                arg.ReplyWith($"Scheduled in {delay:0.#}s: lastcircle.test {rest}");
+                return;
+            }
             if (sub == "skip")
             {
                 var phase = GetPhase();
