@@ -2,15 +2,15 @@
   "DayDurationMinutes": 60.0,
   "NightDurationMinutes": 30.0,
   "NightMovement": "Slow",
-  "InitialRadiusFraction": 0.046296296296296294,
+  "InitialRadiusFraction": 0.06410256,
   "DayEndRadiusFractions": [
-    0.25,
-    0.5,
-    0.75,
+    0.32051282,
+    0.54487179,
+    0.73717949,
     1.0
   ],
-  "SpawnBandGapFraction": 0.015,
-  "SpawnBandWidthFraction": 0.06,
+  "SpawnBandGapFraction": 0.00096154,
+  "SpawnBandWidthFraction": 0.00865385,
   "SpawnProtectionSeconds": 20.0,
   "PhaseUpdateSeconds": 10.0,
   "FireRingEnabled": true,
@@ -41,5 +41,6 @@
   "BuildBufferMetres": 50.0,
   "AirdropIntervalMinutes": 10.0,
   "DynamicLootCount": 6,
-  "AnnouncementsEnabled": true
+  "AnnouncementsEnabled": true,
+  "MapRadiusFraction": 0.52
 }

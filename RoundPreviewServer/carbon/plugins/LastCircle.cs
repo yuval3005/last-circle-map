@@ -76,6 +76,7 @@ namespace Oxide.Plugins
             public int DynamicLootCount = 6;
             public bool AnnouncementsEnabled = true;
             public float InitialRadiusFraction = 0.08f;
+            public float MapRadiusFraction = 0.72f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
             public float SpawnBandWidthFraction = 0.06f;
@@ -145,7 +146,7 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
-            _mapRadius = TerrainMeta.Size.x * 0.72f;
+            _mapRadius = TerrainMeta.Size.x * _config.MapRadiusFraction;
             _hudPreferences = Interface.Oxide.DataFileSystem.ReadObject<HudPreferences>(HudDataName);
             if (_hudPreferences == null || _hudPreferences.HiddenPlayers == null)
                 throw new InvalidOperationException("Last Circle HUD preferences are invalid; check the HUD preferences data file.");
@@ -224,6 +225,8 @@ namespace Oxide.Plugins
         {
             if (_config.DayDurationMinutes <= 0f || _config.NightDurationMinutes < 0f)
                 throw new InvalidOperationException("Day duration must be positive and night duration cannot be negative.");
+            if (_config.MapRadiusFraction <= 0.1f || _config.MapRadiusFraction > 1f)
+                throw new InvalidOperationException("MapRadiusFraction must be in (0.1, 1].");
             if (_config.DayEndRadiusFractions == null || _config.DayEndRadiusFractions.Length != 4)
                 throw new InvalidOperationException("DayEndRadiusFractions must contain exactly four values.");
             if (_config.InitialRadiusFraction <= 0f || _config.InitialRadiusFraction >= 1f)

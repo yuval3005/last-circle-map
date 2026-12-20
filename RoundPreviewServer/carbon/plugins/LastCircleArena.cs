@@ -82,13 +82,15 @@ namespace Oxide.Plugins
             bool nativeMap = Uri.TryCreate(ConVar.Server.levelurl, UriKind.Absolute, out mapUri) &&
                 (mapUri.AbsolutePath.EndsWith("/lastcircle-town-v1.map", StringComparison.Ordinal) ||
                 mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v2.map", StringComparison.Ordinal) ||
-                mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v3.map", StringComparison.Ordinal));
+                mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v3.map", StringComparison.Ordinal) ||
+                mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v4.map", StringComparison.Ordinal));
             if (nativeMap || string.Equals(Environment.GetEnvironmentVariable("LAST_CIRCLE_ARENA_LAYOUT"), "native-town", StringComparison.Ordinal))
             {
+                bool v4 = nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v4.map", StringComparison.Ordinal);
                 bool corrected = nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v3.map", StringComparison.Ordinal);
-                bool warzone = corrected || nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v2.map", StringComparison.Ordinal);
-                _nativeTown = Interface.Oxide.DataFileSystem.ReadObject<NativeTownData>(corrected ? "LastCircleWarzoneV3" :
-                    warzone ? "LastCircleWarzoneV2" : "LastCircleNativeTown");
+                bool warzone = corrected || v4 || nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v2.map", StringComparison.Ordinal);
+                _nativeTown = Interface.Oxide.DataFileSystem.ReadObject<NativeTownData>(v4 ? "LastCircleWarzoneV4" :
+                    corrected ? "LastCircleWarzoneV3" : warzone ? "LastCircleWarzoneV2" : "LastCircleNativeTown");
                 ValidateNativeTown(_nativeTown, ConVar.Server.levelurl);
                 if (warzone && TerrainMeta.Size.x != _nativeTown.WorldSize)
                     throw new InvalidOperationException("Warzone loot data requires the matching 6000m world.");
@@ -107,32 +109,33 @@ namespace Oxide.Plugins
         private static void ValidateNativeTown(NativeTownData data, string mapUrl)
         {
             Uri uri;
+            bool v4 = data != null && data.MapName == "lastcircle-warzone-v4.map";
             bool corrected = data != null && data.MapName == "lastcircle-warzone-v3.map";
-            bool warzone = corrected || data != null && data.MapName == "lastcircle-warzone-v2.map";
+            bool warzone = corrected || v4 || data != null && data.MapName == "lastcircle-warzone-v2.map";
             bool town = data != null && data.MapName == "lastcircle-town-v1.map";
-            if ((!warzone && !town) || data.BuildingCount != (warzone ? 12 : 16) ||
+            if ((!warzone && !town) || data.BuildingCount != (v4 ? 24 : warzone ? 12 : 16) ||
                 data.Crates == null || data.Crates.Length != 48 ||
                 !Uri.TryCreate(mapUrl, UriKind.Absolute, out uri) ||
                 !uri.AbsolutePath.EndsWith("/" + data.MapName, StringComparison.Ordinal))
                 throw new InvalidOperationException("Native arena requires a matching versioned map URL and loot data.");
             if (warzone && (data.WorldSize != 6000 || data.OpeningPvpRadius != 200f || data.CenterRadius != 250f))
                 throw new InvalidOperationException("Warzone dimensions or opening PvP settings are invalid.");
-            if (corrected && (data.CrateRotations == null || data.CrateRotations.Length != 48 ||
+            if ((corrected || v4) && (data.CrateRotations == null || data.CrateRotations.Length != 48 ||
                 data.CrateBuildingIds == null || data.CrateBuildingIds.Length != 48))
-                throw new InvalidOperationException("Warzone v3 requires matching building IDs and crate rotations.");
+                throw new InvalidOperationException("Warzone v3/v4 requires matching building IDs and crate rotations.");
             for (int i = 0; i < data.Crates.Length; i++)
             {
                 var position = data.Crates[i];
                 if (float.IsNaN(position.x) || float.IsInfinity(position.x) || float.IsNaN(position.z) ||
                     float.IsInfinity(position.z) || float.IsNaN(position.y) || float.IsInfinity(position.y) ||
-                    (corrected ? position.y < 0f || position.y > 7f : position.y != 0f) ||
+                    (corrected || v4 ? position.y < 0f || position.y > 7f : position.y != 0f) ||
                     position.x * position.x + position.z * position.z > (warzone ? 250f * 250f : 400f * 400f))
                     throw new InvalidOperationException($"Native town crate {i} has an invalid position.");
-                if (corrected && (float.IsNaN(data.CrateRotations[i]) || float.IsInfinity(data.CrateRotations[i]) ||
-                    data.CrateRotations[i] < 0f || data.CrateRotations[i] >= 360f || data.CrateBuildingIds[i] == 0))
+                if ((corrected || v4) && (float.IsNaN(data.CrateRotations[i]) || float.IsInfinity(data.CrateRotations[i]) ||
+                    data.CrateRotations[i] < 0f || data.CrateRotations[i] >= 360f || (corrected && data.CrateBuildingIds[i] == 0)))
                     throw new InvalidOperationException($"Native town crate {i} has invalid building metadata.");
                 for (int other = 0; other < i; other++)
-                    if ((position - data.Crates[other]).sqrMagnitude < (corrected ? 2.25f : 36f))
+                    if ((position - data.Crates[other]).sqrMagnitude < (corrected || v4 ? 2.25f : 36f))
                         throw new InvalidOperationException($"Native town crate {i} overlaps another loot position.");
             }
         }
@@ -409,9 +412,10 @@ namespace Oxide.Plugins
                     PrintError($"Arena crate {i} is underwater; skipping this position.");
                     continue;
                 }
+                bool v4 = _nativeTown != null && _nativeTown.MapName == "lastcircle-warzone-v4.map";
                 bool corrected = _nativeTown != null && _nativeTown.MapName == "lastcircle-warzone-v3.map";
-                Quaternion rotation = Quaternion.Euler(0f, corrected ? _nativeTown.CrateRotations[i] : 0f, 0f);
-                if (corrected)
+                Quaternion rotation = Quaternion.Euler(0f, corrected || v4 ? _nativeTown.CrateRotations[i] : 0f, 0f);
+                if (corrected || v4)
                 {
                     position.y += height;
                     RaycastHit hit;
@@ -426,9 +430,9 @@ namespace Oxide.Plugins
                 }
                 else
                     position.y = height + 0.2f;
-                // Loot quality by radius: elite crates only near the centre, basic everywhere else.
+                // Loot quality: V3 uses a radius rule; V4 uses the sorted index (first 8 = elite).
                 var radial = Mathf.Sqrt(position.x * position.x + position.z * position.z);
-                var prefab = radial <= 90f ? EliteCrate : BasicCrate;
+                var prefab = v4 ? (i < 8 ? EliteCrate : BasicCrate) : (radial <= 90f ? EliteCrate : BasicCrate);
                 var entity = GameManager.server.CreateEntity(prefab, position, rotation) as LootContainer;
                 if (entity == null)
                 {

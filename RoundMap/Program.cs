@@ -2,9 +2,9 @@ using System.Buffers.Binary;
 using System.Text;
 using LZ4;
 
-if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && args[2] != "--town" && args[2] != "--warzone" && args[2] != "--warzone-v3"))
+if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && args[2] != "--town" && args[2] != "--warzone" && args[2] != "--warzone-v3" && args[2] != "--warzone-v4"))
 {
-    Console.Error.WriteLine("Usage: RoundMap <source.map> <new-output.map> [--town | --warzone | --warzone-v3]");
+    Console.Error.WriteLine("Usage: RoundMap <source.map> <new-output.map> [--town | --warzone | --warzone-v3 | --warzone-v4]");
     return 2;
 }
 
@@ -16,19 +16,20 @@ try
         throw new ArgumentException("The output must be a different file from the source.");
     if (File.Exists(destination))
         throw new IOException("The output already exists; choose a new file name.");
+    bool v4Mode = args.Length == 3 && args[2] == "--warzone-v4";
     bool correctedMode = args.Length == 3 && args[2] == "--warzone-v3";
-    bool warzoneMode = args.Length == 3 && (args[2] == "--warzone" || correctedMode);
+    bool warzoneMode = args.Length == 3 && (args[2] == "--warzone" || correctedMode || v4Mode);
     bool townMode = args.Length == 3;
-    string mapName = correctedMode ? WarzoneLayout.CorrectedMapName : warzoneMode ? WarzoneLayout.MapName : "lastcircle-town-v1.map";
-    string dataName = correctedMode ? WarzoneLayout.CorrectedDataName : warzoneMode ? WarzoneLayout.DataName : "LastCircleNativeTown";
+    string mapName = v4Mode ? WarzoneV4Layout.MapName : correctedMode ? WarzoneLayout.CorrectedMapName : warzoneMode ? WarzoneLayout.MapName : "lastcircle-town-v1.map";
+    string dataName = v4Mode ? WarzoneV4Layout.DataName : correctedMode ? WarzoneLayout.CorrectedDataName : warzoneMode ? WarzoneLayout.DataName : "LastCircleNativeTown";
     string lootDataPath = Path.Combine(Path.GetDirectoryName(destination)!, dataName + ".json");
     if (townMode && (Path.GetFileName(destination) != mapName || File.Exists(lootDataPath)))
         throw new IOException($"Arena output must be named {mapName} with no existing {dataName}.json beside it.");
-    IArenaLayout? town = warzoneMode ? new WarzoneLayout(correctedMode) : townMode ? new TownLayout() : null;
-    double flatRadius = warzoneMode ? WarzoneLayout.FlatRadius : townMode ? TownLayout.FlatRadius : 180;
-    double terrainRadius = warzoneMode ? WarzoneLayout.TerrainRadius : townMode ? TownLayout.TerrainRadius : 300;
+    IArenaLayout? town = v4Mode ? new WarzoneV4Layout() : warzoneMode ? new WarzoneLayout(correctedMode) : townMode ? new TownLayout() : null;
+    double flatRadius = v4Mode ? WarzoneV4Layout.FlatRadius : warzoneMode ? WarzoneLayout.FlatRadius : townMode ? TownLayout.FlatRadius : 180;
+    double terrainRadius = v4Mode ? WarzoneV4Layout.TerrainRadius : warzoneMode ? WarzoneLayout.TerrainRadius : townMode ? TownLayout.TerrainRadius : 300;
     double shoreRadius = warzoneMode ? WarzoneLayout.ShoreRadius : 1600;
-    double shoreStart = correctedMode ? double.PositiveInfinity : shoreRadius - 250;
+    double shoreStart = correctedMode || v4Mode ? double.PositiveInfinity : shoreRadius - 250;
     double prefabLimit = warzoneMode ? shoreStart : 1300;
 
     using var input = File.OpenRead(source);
@@ -44,10 +45,10 @@ try
     var records = ReadFields(bytes, 0, bytes.Length);
     var worldSizeField = records.Single(field => field.Number == 1 && field.Wire == 0);
     int worldSize = checked((int)ReadUnsigned(bytes, worldSizeField.DataStart, worldSizeField.DataEnd));
-    int expectedSourceSize = correctedMode ? WarzoneLayout.WorldSize : 4250;
+    int expectedSourceSize = correctedMode || v4Mode ? WarzoneLayout.WorldSize : 4250;
     if (worldSize != expectedSourceSize)
         throw new InvalidDataException($"This generator requires a natively generated {expectedSourceSize}m source map, not {worldSize}m.");
-    if (warzoneMode && !correctedMode)
+    if (warzoneMode && !correctedMode && !v4Mode)
     {
         float scale = WarzoneLayout.WorldSize / (float)worldSize;
         worldSize = WarzoneLayout.WorldSize;
@@ -91,6 +92,19 @@ try
     if (arenaHeight <= 16383)
         throw new InvalidDataException("The current map center is underwater; a different source map is needed.");
 
+    double[] gateEnds = new double[6];
+    double arenaMeters = (arenaHeight - 16383) * 1000.0 / 32766.0;
+    if (v4Mode)
+    {
+        for (int k = 0; k < 6; k++)
+        {
+            double theta = k * Math.PI / 3;
+            int px = (int)Math.Round((Math.Cos(theta) * 460.0 / worldSize + 0.5) * (heightResolution - 1));
+            int pz = (int)Math.Round((Math.Sin(theta) * 460.0 / worldSize + 0.5) * (heightResolution - 1));
+            short sample = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(layers["terrain"].DataStart + (pz * heightResolution + px) * 2, 2));
+            gateEnds[k] = (sample - 16383) * 1000.0 / 32766.0;
+        }
+    }
     foreach (string name in new[] { "terrain", "height", "water" })
     {
         var layer = layers[name];
@@ -104,7 +118,11 @@ try
                 int offset = layer.DataStart + (z * heightResolution + x) * 2;
                 short original = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(offset, 2));
                 short value = original;
-                if (name == "water")
+                if (v4Mode)
+                {
+                    value = V4Terrain(name, worldX, worldZ, original, arenaMeters, gateEnds);
+                }
+                else if (name == "water")
                 {
                     if (distance < terrainRadius || distance > shoreStart) value = 0;
                 }
@@ -138,7 +156,35 @@ try
             bytes[layers["alpha"].DataStart + index] = 255;
             int topology = distance < terrainRadius ? 1 << 29 : distance < shoreRadius ? 1 << 4 : 1 << 7;
             int activeSplat = distance < terrainRadius ? 0 : 2;
-            if (town != null && distance < flatRadius)
+            if (v4Mode)
+            {
+                if (distance < WarzoneV4Layout.PlazaRadius)
+                {
+                    topology = 1;
+                    activeSplat = 0;
+                }
+                else if (distance < flatRadius)
+                {
+                    bool road = town!.IsRoad((float)worldX, (float)worldZ);
+                    bool plot = town.IsPlot((float)worldX, (float)worldZ);
+                    topology = road ? 2048 : plot ? 1024 : 1;
+                    activeSplat = road || plot ? 0 : 4;
+                }
+                else
+                {
+                    if (WarzoneV4Layout.InGate((float)worldX, (float)worldZ, WarzoneV4Layout.GateHalfWidth + 1f, 340f))
+                    {
+                        topology = 2048;
+                        activeSplat = 0;
+                    }
+                    else
+                    {
+                        topology = 1 << 29;
+                        activeSplat = V4TerraceRock(distance) ? 3 : 4;
+                    }
+                }
+            }
+            else if (town != null && distance < flatRadius)
             {
                 bool road = town.IsRoad((float)worldX, (float)worldZ);
                 bool plot = town.IsPlot((float)worldX, (float)worldZ);
@@ -164,7 +210,15 @@ try
             double distance = Math.Sqrt(point.X * point.X + point.Z * point.Z);
             var categoryField = fields.Single(field => field.Number == 1 && field.Wire == 2);
             string category = Encoding.UTF8.GetString(bytes, categoryField.DataStart, categoryField.DataEnd - categoryField.DataStart);
-            bool underground = correctedMode && (category == "DungeonBase" || category == "Dungeon");
+            bool underground = (correctedMode || v4Mode) && (category == "DungeonBase" || category == "Dungeon");
+            if (v4Mode && category == "Monument")
+            {
+                var idField = fields.Single(field => field.Number == 2 && field.Wire == 0);
+                ulong prefabId = ReadUnsigned(bytes, idField.DataStart, idField.DataEnd);
+                if (WarzoneV4Layout.ShouldRemoveMonument(prefabId, distance)) { removedPrefabs++; continue; }
+            }
+            if (v4Mode && !underground && distance >= terrainRadius && distance < 480 &&
+                WarzoneV4Layout.InGate((float)point.X, (float)point.Z, 12f, 480f)) { removedPrefabs++; continue; }
             if (!underground && (distance < terrainRadius || distance > prefabLimit)) { removedPrefabs++; continue; }
         }
         if (record.Number == 4 && record.Wire == 2)
@@ -176,7 +230,7 @@ try
             if (nodes.Any(point => Distance(point) < terrainRadius || Distance(point) > prefabLimit) ||
                 nodes.Zip(nodes.Skip(1), SegmentDistance).Any(distance => distance < terrainRadius))
             {
-                if (correctedMode)
+                if (correctedMode || v4Mode)
                 {
                     WriteClippedPath(outputWorld, bytes, record, terrainRadius);
                     removedPaths++;
@@ -217,8 +271,8 @@ try
     }
     Console.WriteLine($"Created experimental round-island map: {destination}");
     Console.WriteLine($"World {worldSize}m; flattened {flatRadius}m center; " +
-        (correctedMode ? "native shoreline and exterior terrain preserved; " : $"shoreline radius {shoreRadius}m; ") +
-        $"removed {removedPrefabs} prefab records; {(correctedMode ? "clipped" : "removed")} {removedPaths} paths.");
+        (correctedMode || v4Mode ? "native shoreline and exterior terrain preserved; " : $"shoreline radius {shoreRadius}m; ") +
+        $"removed {removedPrefabs} prefab records; {(correctedMode || v4Mode ? "clipped" : "removed")} {removedPaths} paths.");
     Console.WriteLine("Native prefab alignment, interiors, and terrain grass require in-game validation before production use.");
     return 0;
 }
@@ -418,6 +472,48 @@ static double SegmentDistance(Point a, Point b)
     double t = length == 0 ? 0 : Math.Clamp(-(a.X * dx + a.Z * dz) / length, 0, 1);
     return Math.Sqrt(Math.Pow(a.X + t * dx, 2) + Math.Pow(a.Z + t * dz, 2));
 }
+
+static short V4Terrain(string name, double wx, double wz, short original, double arenaMeters, double[] gateEnds)
+{
+    double distance = Math.Sqrt(wx * wx + wz * wz);
+    if (name == "water")
+        return distance < WarzoneV4Layout.TerrainRadius ? (short)0 : original;
+    if (distance >= 460)
+        return original;
+    double originalMeters = (original - 16383) * 1000.0 / 32766.0;
+    double h;
+    if (distance >= WarzoneV4Layout.TerrainRadius) h = originalMeters;
+    else if (distance <= 232) h = arenaMeters;
+    else if (distance < 252) h = Lerp(arenaMeters, 89.0, Smooth((distance - 232) / 20.0));
+    else if (distance < 278) h = 89.0;
+    else if (distance < 296) h = Lerp(89.0, 78.0, Smooth((distance - 278) / 18.0));
+    else if (distance < 310) h = 78.0;
+    else h = Lerp(78.0, originalMeters, Smooth((distance - 310) / 30.0));
+    bool gated = false;
+    for (int k = 0; k < 6; k++)
+    {
+        double theta = k * Math.PI / 3;
+        double cos = Math.Cos(theta), sin = Math.Sin(theta);
+        double along = wx * cos + wz * sin;
+        if (along <= 232 || along >= 460)
+            continue;
+        double perpendicular = Math.Abs(-wx * sin + wz * cos);
+        if (perpendicular >= 14)
+            continue;
+        double gate = arenaMeters + (gateEnds[k] - arenaMeters) * ((along - 232) / 228.0);
+        double t = Smooth(Math.Clamp((perpendicular - WarzoneV4Layout.GateHalfWidth) / 7.0, 0, 1));
+        h = gate * (1 - t) + h * t;
+        gated = true;
+    }
+    if (distance >= WarzoneV4Layout.TerrainRadius && !gated)
+        return original;
+    return checked((short)Math.Round(h * 32766.0 / 1000.0 + 16383.0));
+}
+
+static bool V4TerraceRock(double distance) =>
+    (distance >= 232 && distance < 252) || (distance >= 278 && distance < 296) || distance >= 310;
+
+static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
 readonly record struct Field(int Number, int Wire, int Start, int End, int DataStart, int DataEnd);
 readonly record struct Point(double X, double Z);

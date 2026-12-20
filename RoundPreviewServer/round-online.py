@@ -55,7 +55,7 @@ def serve(bind):
 
 
 def prepare_warzone(version=2):
-    if version not in (2, 3):
+    if version not in (2, 3, 4):
         raise ValueError("Unsupported warzone version.")
     map_name = f"lastcircle-warzone-v{version}.map"
     data_name = f"LastCircleWarzoneV{version}"
@@ -74,12 +74,12 @@ def prepare_warzone(version=2):
         or data.get("WorldSize") != 6000
         or data.get("OpeningPvpRadius") != 200
         or data.get("CenterRadius") != 250
-        or data.get("BuildingCount") != 12
+        or data.get("BuildingCount") != (24 if version == 4 else 12)
         or not isinstance(data.get("Crates"), list)
         or len(data["Crates"]) != 48
     ):
         raise ValueError("Generated warzone settings do not match the requested dimensions.")
-    if version == 3:
+    if version in (3, 4):
         rotations = data.get("CrateRotations")
         building_ids = data.get("CrateBuildingIds")
         if not isinstance(rotations, list) or len(rotations) != 48 or not isinstance(building_ids, list) or len(building_ids) != 48:
@@ -93,14 +93,19 @@ def prepare_warzone(version=2):
                 or not 0 <= position["y"] <= 7
                 or isinstance(rotation, bool) or not isinstance(rotation, (int, float))
                 or not math.isfinite(rotation) or not 0 <= rotation < 360
-                or isinstance(building_id, bool) or not isinstance(building_id, int) or not 0 < building_id <= 0xFFFFFFFF
+                or isinstance(building_id, bool) or not isinstance(building_id, int)
+                or not 0 <= building_id <= 0xFFFFFFFF or (version == 3 and building_id == 0)
             ):
                 raise ValueError("Warzone v3 contains an invalid authored loot site.")
     config_path = ROOT / "carbon" / "configs" / "LastCircle.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError("Last Circle mode settings must be a JSON object.")
-    fraction = data["OpeningPvpRadius"] / (data["WorldSize"] * 0.72)
+    radius_fraction = config.get("MapRadiusFraction", 0.72)
+    if (isinstance(radius_fraction, bool) or not isinstance(radius_fraction, (int, float))
+            or not math.isfinite(radius_fraction) or not 0.1 < radius_fraction <= 1):
+        raise ValueError("Last Circle MapRadiusFraction is invalid.")
+    fraction = data["OpeningPvpRadius"] / (data["WorldSize"] * radius_fraction)
     ends = config.get("DayEndRadiusFractions")
     if (
         not isinstance(ends, list)
@@ -130,9 +135,9 @@ def prepare_warzone(version=2):
     print(f"Warzone v{version} prepared: 6000m world, 200m opening PvP radius, 75 slots.", flush=True)
 
 
-def launch(no_eac=False, town=False, warzone=False, warzone_v3=False):
-    warzone = warzone or warzone_v3
-    map_name = "lastcircle-warzone-v3.map" if warzone_v3 else "lastcircle-warzone-v2.map"
+def launch(no_eac=False, town=False, warzone=False, warzone_v3=False, warzone_v4=False):
+    warzone = warzone or warzone_v3 or warzone_v4
+    map_name = "lastcircle-warzone-v4.map" if warzone_v4 else "lastcircle-warzone-v3.map" if warzone_v3 else "lastcircle-warzone-v2.map"
     tailscale_ip = None
     if no_eac:
         executable = shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"
@@ -160,7 +165,7 @@ def launch(no_eac=False, town=False, warzone=False, warzone_v3=False):
         raise ValueError("Enter a valid HTTPS map URL without credentials or a fragment.") from None
     if warzone and not parsed.path.endswith("/" + map_name):
         raise ValueError(f"This launcher requires an HTTPS URL ending in /{map_name}.")
-    if not warzone and parsed.path.endswith(("/lastcircle-warzone-v2.map", "/lastcircle-warzone-v3.map")):
+    if not warzone and parsed.path.endswith(("/lastcircle-warzone-v2.map", "/lastcircle-warzone-v3.map", "/lastcircle-warzone-v4.map")):
         raise ValueError("Use the matching warzone launcher for this map and its opening PvP settings.")
     if town and not parsed.path.endswith("/lastcircle-town-v1.map"):
         raise ValueError("Native town requires an HTTPS URL ending in /lastcircle-town-v1.map.")
@@ -174,7 +179,7 @@ def launch(no_eac=False, town=False, warzone=False, warzone_v3=False):
     if not ids or any(len(value) != 17 or not value.isascii() or not value.isdigit() for value in ids):
         raise ValueError("Enter one or more 17-digit SteamID64s separated by commas.")
     if warzone:
-        prepare_warzone(3) if warzone_v3 else prepare_warzone()
+        prepare_warzone(4) if warzone_v4 else prepare_warzone(3) if warzone_v3 else prepare_warzone()
 
     env = os.environ.copy()
     env.pop("LAST_CIRCLE_ARENA_LAYOUT", None)
@@ -220,11 +225,12 @@ if __name__ == "__main__":
     layouts.add_argument("--town", action="store_true", help="Use the baked native town map and matching loot data")
     layouts.add_argument("--warzone", action="store_true", help="Use the larger map and compact warzone v2")
     layouts.add_argument("--warzone-v3", action="store_true", help="Use the native 6000m base and corrected warzone v3")
+    layouts.add_argument("--warzone-v4", action="store_true", help="Use the native 6000m base and the designed warzone v4")
     args = parser.parse_args()
     try:
         if args.action == "map":
             serve(args.bind)
         else:
-            launch(no_eac=args.no_eac, town=args.town, warzone=args.warzone, warzone_v3=args.warzone_v3)
+            launch(no_eac=args.no_eac, town=args.town, warzone=args.warzone, warzone_v3=args.warzone_v3, warzone_v4=args.warzone_v4)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Error: {error}\n")
