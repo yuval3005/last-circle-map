@@ -70,10 +70,10 @@ namespace Oxide.Plugins
             public float PvpGraceSeconds = 10f;
             public float PvpGraceRearmSeconds = 300f;
             public bool PvpVignetteEnabled = true;
-            public float PvpVignetteOpacity = 0.8f;
+            public float PvpVignetteOpacity = 1f;
             public float PvpVignetteHoldSeconds = 2f;
             public float PvpVignetteFadeSeconds = 0.75f;
-            public float PvpSafeVignetteStrength = 0.5f;
+            public float PvpSafeVignetteStrength = 1f;
             public float PvpVignetteNightScale = 0.5f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/20ffd803ee6f96da3a6fc5f838e3d7d4ecf14d02/ui/pvp-vignette.png";
             public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/20ffd803ee6f96da3a6fc5f838e3d7d4ecf14d02/ui/safe-vignette.png";
