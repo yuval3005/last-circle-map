@@ -40,5 +40,6 @@
   "SafeZoneDecayIntervalSeconds": 60.0,
   "BuildBufferMetres": 50.0,
   "AirdropIntervalMinutes": 10.0,
-  "DynamicLootCount": 6
+  "DynamicLootCount": 6,
+  "AnnouncementsEnabled": true
 }

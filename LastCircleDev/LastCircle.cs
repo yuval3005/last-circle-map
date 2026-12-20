@@ -44,6 +44,7 @@ namespace Oxide.Plugins
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
         private const string SafeVignetteName = "LastCircle.SafeVignette";
+        private const string BannerName = "LastCircle.Banner";
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -68,6 +69,7 @@ namespace Oxide.Plugins
             public float BuildBufferMetres = 50f;
             public float AirdropIntervalMinutes = 10f;
             public int DynamicLootCount = 6;
+            public bool AnnouncementsEnabled = true;
             public float InitialRadiusFraction = 0.08f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
@@ -209,6 +211,7 @@ namespace Oxide.Plugins
                 CuiHelper.DestroyUi(player, HudName);
                 CuiHelper.DestroyUi(player, VignetteName);
                 CuiHelper.DestroyUi(player, SafeVignetteName);
+                CuiHelper.DestroyUi(player, BannerName);
             }
         }
 
@@ -342,6 +345,7 @@ namespace Oxide.Plugins
             }
             RefreshTeams();
             UpdatePhase();
+            Announce("LET THE GAMES BEGIN", "#ffbd59");
         }
 
         private void RefreshHud()
@@ -370,7 +374,7 @@ namespace Oxide.Plugins
             {
                 _announcedDay = phase.Day;
                 _announcedNight = phase.IsNight;
-                PrintToChat($"<color=#f0ad4e>Last Circle:</color> Day {phase.Day}{(phase.IsNight ? " night" : "")} — PvP radius {phase.Radius:0}m, {CountPvpPlayers()} inside.");
+                Announce($"DAY {phase.Day}{(phase.IsNight ? " NIGHT" : "")} — PVP RADIUS {phase.Radius:0}m — {CountPvpPlayers()} INSIDE", "#f0ad4e");
             }
 
             if (phase.Radius >= _mapRadius * 0.999f)
@@ -660,7 +664,7 @@ namespace Oxide.Plugins
                     continue;
                 entity.enableSaving = false;
                 entity.Spawn();
-                PrintToChat($"<color=#ffbd59>Last Circle:</color> Supply crate dropped in the PvP zone at {point.x:0}, {point.z:0}.");
+                Announce($"SUPPLY DROP — {point.x:0}, {point.z:0}", "#ffbd59", "assets/bundled/prefabs/fx/invite_notice.prefab");
                 return;
             }
         }
@@ -879,6 +883,49 @@ namespace Oxide.Plugins
             if (!_config.PvpToastEnabled)
                 return;
             player.SendConsoleCommand("gametip.showtoast " + style + " \"" + message + "\"");
+        }
+
+        private void Announce(string text, string color = "#ffbd59", string sound = "assets/bundled/prefabs/fx/invite_notice.prefab")
+        {
+            if (!_config.AnnouncementsEnabled)
+                return;
+            PrintToChat($"<color={color}>{text}</color>");
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || player.IsNpc || !player.IsConnected)
+                    continue;
+                ShowBanner(player, text, color);
+                if (!string.IsNullOrEmpty(sound) && _config.PvpSoundEnabled)
+                    PlaySoundTo(player, sound);
+            }
+        }
+
+        private void ShowBanner(BasePlayer player, string text, string color)
+        {
+            CuiHelper.DestroyUi(player, BannerName);
+            var ui = new CuiElementContainer();
+            ui.Add(new CuiPanel
+            {
+                Image = { Color = "0.05 0.05 0.05 0.6", BlocksRaycast = false },
+                RectTransform = { AnchorMin = "0.22 0.82", AnchorMax = "0.78 0.90" }
+            }, "Hud", BannerName);
+            ui.Add(new CuiLabel
+            {
+                Text = { BlocksRaycast = false, Text = $"<color={color}>{text}</color>", FontSize = 22, Align = TextAnchor.MiddleCenter, Color = "1 1 1 1" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+            }, BannerName);
+            CuiHelper.AddUi(player, ui);
+            timer.Once(3.2f, () => { if (player != null && player.IsConnected) CuiHelper.DestroyUi(player, BannerName); });
+        }
+
+        private void PlaySoundTo(BasePlayer player, string effectName)
+        {
+            if (string.IsNullOrEmpty(effectName))
+                return;
+            var effect = new Effect();
+            effect.Init(Effect.Type.Generic, player.transform.position, Vector3.up);
+            effect.pooledString = effectName;
+            EffectNetwork.Send(effect, player.Connection);
         }
 
         private void SetVignette(BasePlayer player, float strength)
@@ -1157,14 +1204,14 @@ namespace Oxide.Plugins
                 if (!_firstBloodAnnounced)
                 {
                     _firstBloodAnnounced = true;
-                    PrintToChat($"<color=#ffbd59>Last Circle:</color> First blood — {killer.displayName} killed {player.displayName} in the PvP zone.");
+                    Announce($"FIRST BLOOD — {killer.displayName} killed {player.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
                 }
                 else
                 {
                     PrintToChat($"<color=#c74c4c>Last Circle:</color> {killer.displayName} killed {player.displayName} in the PvP zone. Kill streak: {streak}.");
                 }
                 if (streak == 3 || streak == 5 || streak == 10)
-                    PrintToChat($"<color=#ffbd59>Last Circle:</color> {killer.displayName} is on a {streak}-kill streak inside the PvP zone!");
+                    Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
             }
             var team = GetTeam(player);
             if (team.RespawnsDisabled)
@@ -1383,7 +1430,7 @@ namespace Oxide.Plugins
             if (contenders.Count == 1)
             {
                 _winnerDeclared = true;
-                PrintToChat($"<color=#69c769>Last Circle:</color> Team {contenders[0]} wins.");
+                Announce($"WINNER — TEAM {contenders[0]}", "#69c769", "assets/bundled/prefabs/fx/invite_notice.prefab");
             }
             else if (contenders.Count == 0)
             {
