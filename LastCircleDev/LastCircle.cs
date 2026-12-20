@@ -33,6 +33,9 @@ namespace Oxide.Plugins
         private Timer _zoneStateTimer;
         private Timer _hudTimer;
         private Timer _vignetteTimer;
+        private Timer _decayTimer;
+        private Timer _airdropTimer;
+        private int _decayTicks;
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
         private const string HudName = "LastCircle.Hud";
@@ -58,6 +61,10 @@ namespace Oxide.Plugins
             public string NightMovement = "Hold";
             public float NightShrinkScale = 0.5f;
             public int VehicleSpawnUnlockDay = 2;
+            public float SafeZoneDecayPercentPerMinute = 1.5f;
+            public float SafeZoneDecayIntervalSeconds = 60f;
+            public float BuildBufferMetres = 50f;
+            public float AirdropIntervalMinutes = 10f;
             public float InitialRadiusFraction = 0.08f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
@@ -158,6 +165,9 @@ namespace Oxide.Plugins
             _zoneStateTimer = timer.Every(0.25f, UpdatePvpState);
             _hudTimer = timer.Every(1f, RefreshHud);
             _vignetteTimer = timer.Every(0.033f, TickVignetteFade);
+            _decayTimer = timer.Every(Mathf.Max(10f, _config.SafeZoneDecayIntervalSeconds), ApplySafeZoneDecay);
+            if (_config.AirdropIntervalMinutes > 0f)
+                _airdropTimer = timer.Every(_config.AirdropIntervalMinutes * 60f, SpawnZoneAirdrop);
             if (_config.ZoneSphereEnabled)
                 Puts("PvP zone sphere enabled.");
             UpdatePhase();
@@ -178,6 +188,10 @@ namespace Oxide.Plugins
                 _hudTimer.Destroy();
             if (_vignetteTimer != null)
                 _vignetteTimer.Destroy();
+            if (_decayTimer != null)
+                _decayTimer.Destroy();
+            if (_airdropTimer != null)
+                _airdropTimer.Destroy();
             if (_zoneSphere != null && !_zoneSphere.IsDestroyed)
                 _zoneSphere.Kill();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
@@ -216,6 +230,10 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("NightShrinkScale must be in (0, 1].");
             if (_config.VehicleSpawnUnlockDay < 0 || _config.VehicleSpawnUnlockDay > 5)
                 throw new InvalidOperationException("VehicleSpawnUnlockDay must be between 0 and 5 (0 = always allowed).");
+            if (_config.SafeZoneDecayPercentPerMinute < 0f || _config.SafeZoneDecayIntervalSeconds < 10f)
+                throw new InvalidOperationException("Safe zone decay settings are invalid.");
+            if (_config.BuildBufferMetres < 0f || _config.AirdropIntervalMinutes < 0f)
+                throw new InvalidOperationException("BuildBufferMetres and AirdropIntervalMinutes cannot be negative.");
             if (_config.SpawnBandGapFraction < 0f || _config.SpawnBandWidthFraction <= 0f)
                 throw new InvalidOperationException("Spawn band gap cannot be negative and its width must be positive.");
             if (_config.SpawnProtectionSeconds < 0f || _config.PhaseUpdateSeconds <= 0f)
@@ -574,6 +592,88 @@ namespace Oxide.Plugins
             }
         }
 
+        private void ApplySafeZoneDecay()
+        {
+            if (_config.SafeZoneDecayPercentPerMinute <= 0f)
+                return;
+            var radius = GetPhase().Radius;
+            var perTick = _config.SafeZoneDecayPercentPerMinute / 100f * (_config.SafeZoneDecayIntervalSeconds / 60f);
+            _decayTicks++;
+            var notify = _decayTicks % 5 == 0;
+            var notified = new HashSet<ulong>();
+            foreach (var entity in BaseNetworkable.serverEntities)
+            {
+                var block = entity as BuildingBlock;
+                if (block == null || block.IsDestroyed)
+                    continue;
+                var tc = block.GetBuildingPrivilege();
+                if (tc == null || IsInside(tc.transform.position, radius))
+                    continue;
+                var teamSize = 1;
+                var team = RelationshipManager.ServerInstance.FindPlayersTeam(tc.OwnerID);
+                if (team != null && team.members != null)
+                    teamSize = Mathf.Max(1, team.members.Count);
+                var mult = 1f + 0.5f * Mathf.Clamp(teamSize - 1, 0, 4);
+                var dmg = block.MaxHealth() * perTick * mult;
+                if (dmg <= 0f)
+                    continue;
+                block.Hurt(dmg, Rust.DamageType.Decay, null, false);
+                if (notify && notified.Add(tc.OwnerID))
+                {
+                    var owner = BasePlayer.FindByID(tc.OwnerID);
+                    if (owner != null)
+                        owner.ChatMessage($"Your protected Tool Cupboard base is decaying ({_config.SafeZoneDecayPercentPerMinute:0.#}%/min, team x{mult:0.#}).");
+                }
+            }
+        }
+
+        private void SpawnZoneAirdrop()
+        {
+            var phase = GetPhase();
+            var radius = phase.Radius;
+            if (radius < 30f)
+                return;
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                var angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                var r = radius * UnityEngine.Random.Range(0.45f, 0.85f);
+                var point = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+                var h = TerrainMeta.HeightMap.GetHeight(point);
+                if (h <= TerrainMeta.WaterMap.GetHeight(point) + 1f)
+                    continue;
+                point.y = h + 0.3f;
+                var entity = GameManager.server.CreateEntity("assets/bundled/prefabs/radtown/crate_elite.prefab", point, Quaternion.identity) as LootContainer;
+                if (entity == null)
+                    continue;
+                entity.enableSaving = false;
+                entity.Spawn();
+                PrintToChat($"<color=#ffbd59>Last Circle:</color> Supply crate dropped in the PvP zone at {point.x:0}, {point.z:0}.");
+                return;
+            }
+        }
+
+        private void OnEntityBuilt(Planner planner, GameObject gameObject)
+        {
+            if (_config.BuildBufferMetres <= 0f || planner == null || gameObject == null)
+                return;
+            var player = planner.GetOwnerPlayer();
+            if (player == null)
+                return;
+            var entity = gameObject.GetComponent<BaseEntity>();
+            if (entity == null)
+                return;
+            var pos = entity.transform.position;
+            var dist = Mathf.Sqrt(pos.x * pos.x + pos.z * pos.z);
+            var radius = GetPhase().Radius;
+            if (dist <= radius || dist > radius + _config.BuildBufferMetres)
+                return;
+            var tc = player.GetBuildingPrivilege();
+            if (tc != null && IsInside(tc.transform.position, radius))
+                return;
+            NextTick(() => { if (entity != null && !entity.IsDestroyed) entity.Kill(); });
+            player.ChatMessage($"You cannot build within {_config.BuildBufferMetres:0} m outside the PvP zone.");
+        }
+
         private void UpdatePvpState()
         {
             var radius = GetPhase().Radius;
@@ -614,6 +714,7 @@ namespace Oxide.Plugins
                             state.TealTarget = 0f;
                             state.SafeVignetteOffAt = DateTime.MinValue;
                             SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
+                            PrintToChat($"<color=#ffbd59>Last Circle:</color> {player.displayName} is entering the PvP zone.");
                         }
                         else
                         {

@@ -24,10 +24,14 @@ namespace Oxide.Plugins
         private const string SmallWillow = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_willow_b.prefab";
         private const string SmallSpicebush = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_spicebush_a.prefab";
         private const int ShelterCount = 20;
+        private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.metal.prefab";
+        private const string TowerDoorFrame = "assets/prefabs/building core/wall.frame/wall.frame.prefab";
+        private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
         private static readonly Vector3[] CratePositions = CreateCratePositions();
         private static readonly string[] BushPrefabs = { Willow, Spicebush, SmallWillow, SmallSpicebush };
         private readonly HashSet<BaseEntity> _scenery = new HashSet<BaseEntity>();
+        private readonly List<BaseEntity> _tower = new List<BaseEntity>();
         private readonly Dictionary<int, BaseEntity> _crates = new Dictionary<int, BaseEntity>();
         private Timer _refreshTimer;
         private NativeTownData _nativeTown;
@@ -91,6 +95,8 @@ namespace Oxide.Plugins
                 BuildCompound();
             }
             RefreshCrates();
+            if (_nativeTown != null)
+                BuildTower();
             _refreshTimer = timer.Every(300f, RefreshCrates);
         }
 
@@ -432,12 +438,14 @@ namespace Oxide.Plugins
                 AddItem(inventory, "syringe.medical", 2);
                 AddItem(inventory, "bandage", 3);
                 AddItem(inventory, "cloth", 30);
+                AddItem(inventory, "scrap", 10);
             }
             else
             {
                 AddItem(inventory, "can.beans", 2);
                 AddItem(inventory, "chocolate", 2);
                 AddItem(inventory, "granolabar", 2);
+                AddItem(inventory, "scrap", 5);
             }
         }
 
@@ -453,6 +461,114 @@ namespace Oxide.Plugins
             }
         }
 
+        private void BuildTower()
+        {
+            if (_tower.Count > 0)
+                return;
+            var ground = TerrainMeta.HeightMap.GetHeight(Vector3.zero);
+            var y0 = ground + 0.3f;
+            var offsets = new[] { new Vector2(-1.5f, -1.5f), new Vector2(1.5f, -1.5f), new Vector2(-1.5f, 1.5f), new Vector2(1.5f, 1.5f) };
+
+            // 2x2 foundations (6x6 m footprint at the map centre).
+            foreach (var o in offsets)
+                SpawnTowerBlock(Foundation, new Vector3(o.x, y0, o.y), 0f);
+
+            // Three storeys: perimeter walls on levels 0..2, one doorway per level.
+            for (var level = 0; level < 3; level++)
+            {
+                var y = y0 + level * 3f;
+                for (var side = 0; side < 4; side++)
+                {
+                    var sideRotation = Quaternion.Euler(0f, side * 90f, 0f);
+                    for (var segment = 0; segment < 2; segment++)
+                    {
+                        var local = sideRotation * new Vector3((segment - 0.5f) * 3f, 0f, -3f);
+                        var doorway = segment == 0 && side == level % 4;
+                        SpawnTowerBlock(doorway ? TowerDoorFrame : Wall, new Vector3(local.x, y, local.z), side * 90f);
+                        if (doorway)
+                            SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f);
+                    }
+                }
+            }
+
+            // Floors on levels 1 and 2 plus sealed roof on level 3; tile 3 stays open as the stair hole.
+            for (var level = 1; level <= 3; level++)
+            {
+                var y = y0 + level * 3f;
+                for (var i = 0; i < offsets.Length; i++)
+                {
+                    if (level < 3 && i == 3)
+                        continue;
+                    SpawnTowerBlock(Floor, new Vector3(offsets[i].x, y, offsets[i].y), 0f);
+                }
+            }
+
+            // Stair blocks up the hole column for levels 0..2.
+            for (var level = 0; level < 3; level++)
+                SpawnTowerBlock(TowerStairs, new Vector3(offsets[3].x, y0 + level * 3f, offsets[3].y), 0f);
+
+            SpawnArmadaCache(new Vector3(0f, y0 + 6.2f, 0f));
+            Puts($"Centre tower built: {_tower.Count} pieces.");
+        }
+
+        private void SpawnArmadaCache(Vector3 position)
+        {
+            var crate = GameManager.server.CreateEntity(EliteCrate, position, Quaternion.identity) as LootContainer;
+            if (crate == null)
+            {
+                PrintError("Could not create the Armada cache.");
+                return;
+            }
+            crate.enableSaving = false;
+            crate.initialLootSpawn = false;
+            crate.Spawn();
+            var inventory = crate.inventory;
+            if (inventory == null)
+                return;
+            foreach (var item in new List<Item>(inventory.itemList))
+                item.Remove();
+            inventory.capacity = Math.Max(inventory.capacity, 24);
+            AddItem(inventory, "minigun", 1);
+            AddItem(inventory, "ammo.rifle", 1000);
+            AddItem(inventory, "heavy.plate.helmet", 1);
+            AddItem(inventory, "heavy.plate.jacket", 1);
+            AddItem(inventory, "heavy.plate.pants", 1);
+            AddItem(inventory, "syringe.medical", 2);
+            _tower.Add(crate);
+        }
+
+        private void SpawnTowerBlock(string prefab, Vector3 position, float yaw)
+        {
+            var entity = GameManager.server.CreateEntity(prefab, position, Quaternion.Euler(0f, yaw, 0f));
+            if (entity == null)
+                return;
+            entity.enableSaving = false;
+            var block = entity as BuildingBlock;
+            if (block != null)
+                block.grounded = true;
+            entity.Spawn();
+            if (block != null)
+            {
+                block.SetGrade(BuildingGrade.Enum.Metal);
+                block.health = block.MaxHealth();
+                block.UpdateSkin();
+            }
+            _tower.Add(entity);
+        }
+
+        private void SpawnTowerDoor(Vector3 position, float yaw)
+        {
+            var door = GameManager.server.CreateEntity(TowerDoor, position, Quaternion.Euler(0f, yaw, 0f)) as Door;
+            if (door == null)
+                return;
+            door.enableSaving = false;
+            door.Spawn();
+            door.health = door.MaxHealth() * 3f;
+            door.SetLocked(true);
+            door.SendNetworkUpdate();
+            _tower.Add(door);
+        }
+
         private void Unload()
         {
             if (_refreshTimer != null)
@@ -465,6 +581,10 @@ namespace Oxide.Plugins
                 if (entity != null && !entity.IsDestroyed)
                     entity.Kill();
             _scenery.Clear();
+            foreach (var entity in _tower)
+                if (entity != null && !entity.IsDestroyed)
+                    entity.Kill();
+            _tower.Clear();
         }
     }
 }

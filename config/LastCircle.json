@@ -35,5 +35,9 @@
   "PvpSafeVignetteStrength": 1.0,
   "PvpVignetteNightScale": 0.4,
   "NightShrinkScale": 0.5,
-  "VehicleSpawnUnlockDay": 2
+  "VehicleSpawnUnlockDay": 2,
+  "SafeZoneDecayPercentPerMinute": 1.5,
+  "SafeZoneDecayIntervalSeconds": 60.0,
+  "BuildBufferMetres": 50.0,
+  "AirdropIntervalMinutes": 10.0
 }
