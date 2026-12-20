@@ -17,7 +17,7 @@
   "PvpToastEnabled": true,
   "PvpVignetteEnabled": true,
   "PvpVignetteOpacity": 0.8,
-  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3",
+  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette-v3.png",
   "ZoneSphereEnabled": false,
   "ZoneSpherePrefab": "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab"
 }
