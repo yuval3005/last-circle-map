@@ -26,7 +26,7 @@ namespace Oxide.Plugins
         private const int ShelterCount = 20;
         private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.toptier.prefab"; // armoured door
         private const string WindowBars = "assets/prefabs/building/wall.window.bars/wall.window.bars.metal.prefab"; // metal bars are shoot-through
-        private const string TowerLight = "assets/bundled/prefabs/static/lantern_on.static.prefab"; // always-lit static lantern
+        private const string TowerLight = "assets/bundled/prefabs/static/torchholder_on.static.prefab"; // always-lit wall torch
         private const string TowerDoorFrame = "assets/prefabs/building core/wall.doorway/wall.doorway.prefab"; // single-door doorway (has doorway-female sockets)
         private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
@@ -724,18 +724,20 @@ namespace Oxide.Plugins
             SpawnTowerBlock(TowerDoorFrame, new Vector3(0f, y5, -1.5f), 90f);   // partition along X
             SpawnTowerDoor(new Vector3(0f, y5, -1.5f), 90f, 6);
             SpawnTowerBlock(Wall, new Vector3(3f, y5, -1.5f), 90f);
+            SpawnTowerBlock(Wall, new Vector3(-3f, y5, -1.5f), 90f);  // closes the gap over stair shaft B
 
             var y10 = y0 + 30f;
             SpawnTowerBlock(TowerDoorFrame, new Vector3(1.5f, y10, 0f), 0f);    // partition along Z
             SpawnTowerDoor(new Vector3(1.5f, y10, 0f), 0f, 11);
             SpawnTowerBlock(Wall, new Vector3(1.5f, y10, 3f), 0f);
+            SpawnTowerBlock(Wall, new Vector3(1.5f, y10, -3f), 0f);   // closes the gap over stair shaft C
 
             // One static (always-lit) lantern per storey so the tower interior is not pitch dark.
             for (var level = 0; level < 15; level++)
             {
-                var ly = y0 + level * 3f + 0.1f;
-                SpawnTowerLight(new Vector3(0f, ly, 3f));  // cell (0,3) - never a stair shaft
-                SpawnTowerLight(new Vector3(0f, ly, -3f)); // cell (0,-3)
+                var ly = y0 + level * 3f + 1.6f;
+                SpawnTowerLight(new Vector3(-3f, ly, -4.42f), 0f);   // south wall, faces +Z (into the room)
+                SpawnTowerLight(new Vector3(3f, ly, 4.42f), 180f);   // north wall, faces -Z
             }
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
@@ -803,9 +805,9 @@ namespace Oxide.Plugins
             _tower.Add(entity);
         }
 
-        private void SpawnTowerLight(Vector3 position)
+        private void SpawnTowerLight(Vector3 position, float yaw)
         {
-            var light = GameManager.server.CreateEntity(TowerLight, position, Quaternion.identity);
+            var light = GameManager.server.CreateEntity(TowerLight, position, Quaternion.Euler(0f, yaw, 0f));
             if (light == null)
                 return;
             light.enableSaving = false;
