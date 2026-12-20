@@ -28,7 +28,7 @@ namespace Oxide.Plugins
         private Timer _fireRingTimer;
         private Timer _zoneStateTimer;
         private SphereEntity _zoneSphere;
-        private readonly Dictionary<ulong, bool> _pvpState = new Dictionary<ulong, bool>();
+        private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
@@ -65,10 +65,18 @@ namespace Oxide.Plugins
             public bool PvpToastEnabled = true;
             public bool PvpSoundEnabled = true;
             public string PvpSoundEffect = "assets/bundled/prefabs/fx/invite_notice.prefab";
+            public float PvpGraceSeconds = 10f;
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
+        }
+
+        private class PvpState
+        {
+            public bool Inside;
+            public bool Active;
+            public DateTime GraceUntil;
         }
 
         private class MatchData
@@ -183,6 +191,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("Fire ring spacing, interval and scale must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
             if (_config.PvpVignetteOpacity < 0f || _config.PvpVignetteOpacity > 1f)
                 throw new InvalidOperationException("PvpVignetteOpacity must be between 0 and 1.");
+            if (_config.PvpGraceSeconds < 0f)
+                throw new InvalidOperationException("PvpGraceSeconds cannot be negative.");
             if (_config.ZoneSphereEnabled && string.IsNullOrWhiteSpace(_config.ZoneSpherePrefab))
                 throw new InvalidOperationException("ZoneSphereEnabled requires a ZoneSpherePrefab prefab path.");
         }
@@ -449,30 +459,84 @@ namespace Oxide.Plugins
         private void UpdatePvpState()
         {
             var radius = GetPhase().Radius;
+            var now = DateTime.UtcNow;
             foreach (var player in BasePlayer.activePlayerList)
             {
                 if (player == null || player.IsNpc || !player.IsConnected)
                     continue;
                 var inside = IsInside(player.transform.position, radius);
-                bool previous;
-                if (!_pvpState.TryGetValue(player.userID, out previous))
+                PvpState state;
+                if (!_pvpState.TryGetValue(player.userID, out state))
                 {
-                    _pvpState[player.userID] = inside;
-                    SetVignette(player, inside);
+                    state = new PvpState { Inside = inside, Active = inside };
+                    _pvpState[player.userID] = state;
+                    SetVignette(player, inside ? 1f : 0f);
                     continue;
                 }
-                if (previous == inside)
+                if (inside != state.Inside)
+                {
+                    state.Inside = inside;
+                    if (inside)
+                    {
+                        if (_config.PvpGraceSeconds > 0f)
+                        {
+                            state.Active = false;
+                            state.GraceUntil = now.AddSeconds(_config.PvpGraceSeconds);
+                            SendToast(player, 1, "Entering the PvP zone - PvP starts in " + Mathf.CeilToInt(_config.PvpGraceSeconds) + "s");
+                            SetVignette(player, 0f);
+                        }
+                        else
+                        {
+                            state.Active = true;
+                            SendToast(player, 1, "You entered the PvP zone - PvP is active!");
+                            SetVignette(player, 1f);
+                            if (_config.PvpSoundEnabled)
+                                SendPvpSound(player);
+                        }
+                    }
+                    else
+                    {
+                        state.Active = false;
+                        state.GraceUntil = DateTime.MinValue;
+                        SetVignette(player, 0f);
+                        SendToast(player, 0, "You left the PvP zone - you are safe.");
+                        if (_config.PvpSoundEnabled)
+                            SendPvpSound(player);
+                    }
                     continue;
-                _pvpState[player.userID] = inside;
-                SetVignette(player, inside);
-                if (_config.PvpToastEnabled)
-                    SendPvpToast(player, inside);
-                if (_config.PvpSoundEnabled)
-                    SendPvpSound(player, inside);
+                }
+                if (inside && !state.Active)
+                {
+                    var remaining = (state.GraceUntil - now).TotalSeconds;
+                    if (remaining <= 0)
+                    {
+                        state.Active = true;
+                        SendToast(player, 1, "PvP is now active!");
+                        SetVignette(player, 1f);
+                        if (_config.PvpSoundEnabled)
+                            SendPvpSound(player);
+                    }
+                    else
+                    {
+                        var progress = 1f - (float)(remaining / _config.PvpGraceSeconds);
+                        SetVignette(player, Mathf.Clamp01(progress));
+                        SendToast(player, 1, "PvP starts in " + Mathf.CeilToInt((float)remaining) + "s");
+                    }
+                }
             }
         }
 
-        private void SendPvpSound(BasePlayer player, bool inside)
+        private bool IsPvpActive(BasePlayer player, float radius)
+        {
+            if (!IsInside(player.transform.position, radius))
+                return false;
+            PvpState state;
+            if (_pvpState.TryGetValue(player.userID, out state))
+                return state.Active;
+            return true;
+        }
+
+        private void SendPvpSound(BasePlayer player)
         {
             if (string.IsNullOrEmpty(_config.PvpSoundEffect))
                 return;
@@ -482,24 +546,24 @@ namespace Oxide.Plugins
             EffectNetwork.Send(effect, player.Connection);
         }
 
-        private void SendPvpToast(BasePlayer player, bool inside)
+        private void SendToast(BasePlayer player, int style, string message)
         {
-            var message = inside ? "You entered the PvP zone - PvP is active!" : "You left the PvP zone - you are safe.";
-            player.SendConsoleCommand("gametip.showtoast " + (inside ? 1 : 0) + " \"" + message + "\"");
+            if (!_config.PvpToastEnabled)
+                return;
+            player.SendConsoleCommand("gametip.showtoast " + style + " \"" + message + "\"");
         }
 
-        private void SetVignette(BasePlayer player, bool show)
+        private void SetVignette(BasePlayer player, float strength)
         {
             if (!_config.PvpVignetteEnabled)
                 return;
             for (var i = 0; i < VignetteBandCount; i++)
                 CuiHelper.DestroyUi(player, VignetteName + i);
-            if (!show)
+            if (strength <= 0f)
                 return;
-            var opacity = Mathf.Clamp01(_config.PvpVignetteOpacity);
+            var opacity = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength);
             var ui = new CuiElementContainer();
-            // Stepped red edge bands drawn with pure CUI panels (flat under Overlay, no image
-            // download so there is no black flash).
+            // Stepped red edge bands drawn with pure CUI panels (no image download -> no flash).
             var thickness = new[] { 0.02f, 0.04f, 0.07f, 0.10f, 0.14f, 0.18f };
             var alphas = new[] { 0.11f, 0.08f, 0.055f, 0.04f, 0.03f, 0.02f };
             var index = 0;
@@ -514,8 +578,8 @@ namespace Oxide.Plugins
                 AddVignetteBand(ui, index++, "0 0", ts + " 1", color);
                 AddVignetteBand(ui, index++, inv + " 0", "1 1", color);
             }
-            CuiHelper.AddUi(player, ui);
-            Puts($"[LastCircle] vignette shown for {player.displayName}.");
+            if (!CuiHelper.AddUi(player, ui))
+                Puts($"[LastCircle] vignette AddUi returned false for {player.displayName}.");
         }
 
         private void AddVignetteBand(CuiElementContainer ui, int index, string anchorMin, string anchorMax, string color)
@@ -524,7 +588,7 @@ namespace Oxide.Plugins
             {
                 Image = { Color = color },
                 RectTransform = { AnchorMin = anchorMin, AnchorMax = anchorMax }
-            }, "Overlay", VignetteName + index);
+            }, "Hud", VignetteName + index);
         }
 
         private void ShowHud(BasePlayer player, Phase phase)
@@ -541,9 +605,19 @@ namespace Oxide.Plugins
             var time = TimeSpan.FromSeconds(Math.Max(0, phase.SecondsToChange));
             string countdown = phase.Movement == "Final circle" ? "Whole map: PvP" :
                 (phase.IsNight ? "Day begins in " : "Night begins in ") + time.ToString(@"hh\:mm\:ss");
-            string location = IsInside(player.transform.position, phase.Radius)
-                ? "<color=#ff7474>INSIDE PVP ZONE</color>"
-                : "<color=#8fe6a0>OUTSIDE PVP ZONE</color>";
+            string location;
+            PvpState pvpState;
+            if (_pvpState.TryGetValue(player.userID, out pvpState) && pvpState.Inside && !pvpState.Active)
+            {
+                var graceLeft = Math.Max(0.0, (pvpState.GraceUntil - DateTime.UtcNow).TotalSeconds);
+                location = $"<color=#ffbd59>PVP STARTS IN {Mathf.CeilToInt((float)graceLeft)}s</color>";
+            }
+            else
+            {
+                location = IsInside(player.transform.position, phase.Radius)
+                    ? "<color=#ff7474>INSIDE PVP ZONE</color>"
+                    : "<color=#8fe6a0>OUTSIDE PVP ZONE</color>";
+            }
             ui.Add(new CuiLabel
             {
                 Text = { Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
@@ -597,7 +671,7 @@ namespace Oxide.Plugins
                 return true;
 
             var radius = GetPhase().Radius;
-            if (!IsInside(victim.transform.position, radius) || !IsInside(attacker.transform.position, radius))
+            if (!IsPvpActive(victim, radius) || !IsPvpActive(attacker, radius))
                 return true;
 
             return null;
