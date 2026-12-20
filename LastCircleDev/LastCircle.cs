@@ -32,7 +32,7 @@ namespace Oxide.Plugins
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
-        private const int VignetteBandCount = 16;
+        private const int VignetteBandCount = 24;
         // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
         // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
         // i.e. one unit is about 0.036742 * World.Size metres.
@@ -63,6 +63,8 @@ namespace Oxide.Plugins
             public string FireRingEffect = "assets/bundled/prefabs/fx/fire/fire_v2.prefab";
             public float FireRingScale = 8f;
             public bool PvpToastEnabled = true;
+            public bool PvpSoundEnabled = true;
+            public string PvpSoundEffect = "assets/bundled/prefabs/fx/invite_notice.prefab";
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
             public bool ZoneSphereEnabled = false;
@@ -465,7 +467,19 @@ namespace Oxide.Plugins
                 SetVignette(player, inside);
                 if (_config.PvpToastEnabled)
                     SendPvpToast(player, inside);
+                if (_config.PvpSoundEnabled)
+                    SendPvpSound(player, inside);
             }
+        }
+
+        private void SendPvpSound(BasePlayer player, bool inside)
+        {
+            if (string.IsNullOrEmpty(_config.PvpSoundEffect))
+                return;
+            var effect = new Effect();
+            effect.Init(Effect.Type.Generic, player.transform.position, Vector3.up);
+            effect.pooledString = _config.PvpSoundEffect;
+            EffectNetwork.Send(effect, player.Connection);
         }
 
         private void SendPvpToast(BasePlayer player, bool inside)
@@ -486,8 +500,8 @@ namespace Oxide.Plugins
             var ui = new CuiElementContainer();
             // Stepped red edge bands drawn with pure CUI panels (flat under Overlay, no image
             // download so there is no black flash).
-            var thickness = new[] { 0.030f, 0.055f, 0.080f, 0.105f };
-            var alphas = new[] { 0.10f, 0.08f, 0.06f, 0.04f };
+            var thickness = new[] { 0.02f, 0.04f, 0.07f, 0.10f, 0.14f, 0.18f };
+            var alphas = new[] { 0.11f, 0.08f, 0.055f, 0.04f, 0.03f, 0.02f };
             var index = 0;
             for (var i = 0; i < thickness.Length; i++)
             {
