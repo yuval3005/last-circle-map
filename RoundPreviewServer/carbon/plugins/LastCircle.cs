@@ -57,6 +57,7 @@ namespace Oxide.Plugins
             public float NightDurationMinutes = 30f;
             public string NightMovement = "Hold";
             public float NightShrinkScale = 0.5f;
+            public int VehicleSpawnUnlockDay = 2;
             public float InitialRadiusFraction = 0.08f;
             public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
             public float SpawnBandGapFraction = 0.015f;
@@ -213,6 +214,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("NightMovement must be Hold, Continue or Slow.");
             if (_config.NightShrinkScale <= 0f || _config.NightShrinkScale > 1f)
                 throw new InvalidOperationException("NightShrinkScale must be in (0, 1].");
+            if (_config.VehicleSpawnUnlockDay < 0 || _config.VehicleSpawnUnlockDay > 5)
+                throw new InvalidOperationException("VehicleSpawnUnlockDay must be between 0 and 5 (0 = always allowed).");
             if (_config.SpawnBandGapFraction < 0f || _config.SpawnBandWidthFraction <= 0f)
                 throw new InvalidOperationException("Spawn band gap cannot be negative and its width must be positive.");
             if (_config.SpawnProtectionSeconds < 0f || _config.PhaseUpdateSeconds <= 0f)
@@ -964,6 +967,17 @@ namespace Oxide.Plugins
                 return false;
             var team = GetTeam(player);
             return team.RespawnsDisabled;
+        }
+
+        private void OnEntitySpawned(BaseNetworkable entity)
+        {
+            if (_config.VehicleSpawnUnlockDay <= 0 || entity == null)
+                return;
+            if (entity is Minicopter || entity is ScrapTransportHelicopter || entity is AttackHelicopter || entity is HotAirBalloon)
+            {
+                if (GetPhase().Day < _config.VehicleSpawnUnlockDay)
+                    NextTick(() => { if (entity != null && !entity.IsDestroyed) entity.Kill(); });
+            }
         }
 
         private void OnPlayerDeath(BasePlayer player, HitInfo info)

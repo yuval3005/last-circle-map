@@ -34,5 +34,6 @@
   "PvpVignetteFadeSeconds": 1.2,
   "PvpSafeVignetteStrength": 1.0,
   "PvpVignetteNightScale": 0.4,
-  "NightShrinkScale": 0.5
+  "NightShrinkScale": 0.5,
+  "VehicleSpawnUnlockDay": 2
 }
