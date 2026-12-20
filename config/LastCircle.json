@@ -28,5 +28,6 @@
   "PvpSoundEffect": "assets/bundled/prefabs/fx/invite_notice.prefab",
   "PvpGraceSeconds": 10.0,
   "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3",
-  "PvpGraceRearmSeconds": 300.0
+  "PvpGraceRearmSeconds": 300.0,
+  "PvpVignetteHoldSeconds": 3.0
 }

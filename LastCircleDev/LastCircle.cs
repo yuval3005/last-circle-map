@@ -69,6 +69,7 @@ namespace Oxide.Plugins
             public float PvpGraceRearmSeconds = 300f;
             public bool PvpVignetteEnabled = true;
             public float PvpVignetteOpacity = 0.8f;
+            public float PvpVignetteHoldSeconds = 3f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
@@ -80,6 +81,7 @@ namespace Oxide.Plugins
             public bool Active;
             public DateTime GraceUntil;
             public DateTime OutsideSince;
+            public DateTime VignetteOffAt;
             public int LastCountdownSec = -1;
         }
 
@@ -197,6 +199,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("Fire ring spacing, interval and scale must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
             if (_config.PvpVignetteOpacity < 0f || _config.PvpVignetteOpacity > 1f)
                 throw new InvalidOperationException("PvpVignetteOpacity must be between 0 and 1.");
+            if (_config.PvpVignetteHoldSeconds < 0f)
+                throw new InvalidOperationException("PvpVignetteHoldSeconds cannot be negative.");
             if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpGraceSeconds < 0f)
@@ -485,7 +489,7 @@ namespace Oxide.Plugins
                 PvpState state;
                 if (!_pvpState.TryGetValue(player.userID, out state))
                 {
-                    state = new PvpState { Inside = inside, Active = inside, OutsideSince = DateTime.MinValue };
+                    state = new PvpState { Inside = inside, Active = inside, OutsideSince = DateTime.MinValue, VignetteOffAt = inside ? now.AddSeconds(_config.PvpVignetteHoldSeconds) : DateTime.MinValue };
                     _pvpState[player.userID] = state;
                     SetVignette(player, inside ? 1f : 0f);
                     continue;
@@ -502,6 +506,7 @@ namespace Oxide.Plugins
                             state.Active = false;
                             state.GraceUntil = now.AddSeconds(_config.PvpGraceSeconds);
                             state.LastCountdownSec = Mathf.CeilToInt(_config.PvpGraceSeconds);
+                            state.VignetteOffAt = DateTime.MinValue;
                             SendToast(player, 1, "Entering the PvP zone - PvP starts in " + state.LastCountdownSec + "s");
                             SetVignette(player, 0f);
                         }
@@ -510,6 +515,7 @@ namespace Oxide.Plugins
                             state.Active = true;
                             SendToast(player, 1, "You entered the PvP zone - PvP is active!");
                             SetVignette(player, 1f);
+                            state.VignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
                             if (_config.PvpSoundEnabled)
                                 SendPvpSound(player);
                         }
@@ -519,6 +525,7 @@ namespace Oxide.Plugins
                         state.Active = false;
                         state.GraceUntil = DateTime.MinValue;
                         state.OutsideSince = now;
+                        state.VignetteOffAt = DateTime.MinValue;
                         SetVignette(player, 0f);
                         SendToast(player, 0, "You left the PvP zone - you are safe.");
                         if (_config.PvpSoundEnabled)
@@ -534,6 +541,7 @@ namespace Oxide.Plugins
                         state.Active = true;
                         SendToast(player, 1, "PvP is now active!");
                         SetVignette(player, 1f);
+                        state.VignetteOffAt = now.AddSeconds(_config.PvpVignetteHoldSeconds);
                         if (_config.PvpSoundEnabled)
                             SendPvpSound(player);
                     }
@@ -548,6 +556,11 @@ namespace Oxide.Plugins
                             SendToast(player, 1, "PvP starts in " + sec + "s");
                         }
                     }
+                }
+                if (state.Active && state.VignetteOffAt != DateTime.MinValue && now >= state.VignetteOffAt)
+                {
+                    state.VignetteOffAt = DateTime.MinValue;
+                    SetVignette(player, 0f);
                 }
             }
         }
