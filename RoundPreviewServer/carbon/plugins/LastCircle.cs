@@ -1,0 +1,696 @@
+using System;
+using System.Collections.Generic;
+using Oxide.Core;
+using Oxide.Core.Plugins;
+using Oxide.Game.Rust.Cui;
+using UnityEngine;
+
+namespace Oxide.Plugins
+{
+    [Info("LastCircle", "Copilot", "0.1.0")]
+    [Description("Prototype for a day-by-day expanding PvP zone with a moving protected spawn band.")]
+    public class LastCircle : RustPlugin
+    {
+        private PluginConfig _config;
+        private Timer _phaseTimer;
+        private DateTime _matchStartedUtc;
+        private float _mapRadius;
+        private int _announcedDay = -1;
+        private bool _announcedNight;
+        private readonly Dictionary<ulong, DateTime> _spawnProtection = new Dictionary<ulong, DateTime>();
+        private readonly Dictionary<string, TeamState> _teams = new Dictionary<string, TeamState>();
+        private readonly Dictionary<ulong, string> _playerTeams = new Dictionary<ulong, string>();
+        private readonly Dictionary<string, bool> _alive = new Dictionary<string, bool>();
+        private bool _winnerDeclared;
+        private MatchData _matchData;
+        private HudPreferences _hudPreferences;
+        private MapMarkerGenericRadius _zoneMarker;
+        private const string HudName = "LastCircle.Hud";
+        private const string HudDataName = "LastCircleHudPreferences";
+
+        private class TeamState
+        {
+            public uint MainTcId;
+            public int VoluntaryChanges;
+            public bool RespawnsDisabled;
+        }
+
+        private class PluginConfig
+        {
+            public float DayDurationMinutes = 60f;
+            public float NightDurationMinutes = 30f;
+            public string NightMovement = "Hold";
+            public float InitialRadiusFraction = 0.08f;
+            public float[] DayEndRadiusFractions = { 0.25f, 0.50f, 0.75f, 1.0f };
+            public float SpawnBandGapFraction = 0.015f;
+            public float SpawnBandWidthFraction = 0.06f;
+            public float SpawnProtectionSeconds = 20f;
+            public float PhaseUpdateSeconds = 10f;
+        }
+
+        private class MatchData
+        {
+            public string StartedUtc;
+            public HashSet<ulong> OpeningPlayers = new HashSet<ulong>();
+        }
+
+        private class HudPreferences
+        {
+            public HashSet<ulong> HiddenPlayers = new HashSet<ulong>();
+        }
+
+        protected override void LoadDefaultConfig()
+        {
+            _config = new PluginConfig();
+            SaveConfig();
+        }
+
+        private void Init()
+        {
+            _config = Config.ReadObject<PluginConfig>();
+            ValidateConfig();
+        }
+
+        private void OnServerInitialized()
+        {
+            _mapRadius = TerrainMeta.Size.x * 0.72f;
+            _hudPreferences = Interface.Oxide.DataFileSystem.ReadObject<HudPreferences>(HudDataName);
+            if (_hudPreferences == null || _hudPreferences.HiddenPlayers == null)
+                throw new InvalidOperationException("Last Circle HUD preferences are invalid; check the HUD preferences data file.");
+            var data = Interface.Oxide.DataFileSystem.ReadObject<MatchData>(Name);
+            _matchData = data ?? new MatchData();
+            if (_matchData.OpeningPlayers == null)
+                _matchData.OpeningPlayers = new HashSet<ulong>();
+            if (data != null && !string.IsNullOrEmpty(data.StartedUtc))
+            {
+                DateTime parsed;
+                if (!DateTime.TryParse(data.StartedUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out parsed))
+                    throw new InvalidOperationException("The saved match start time is invalid; remove the LastCircle data file to begin a new match.");
+                _matchStartedUtc = parsed.ToUniversalTime();
+            }
+            else
+            {
+                _matchStartedUtc = DateTime.UtcNow;
+                SaveMatchData();
+            }
+
+            _phaseTimer = timer.Every(_config.PhaseUpdateSeconds, UpdatePhase);
+            UpdatePhase();
+            RefreshTeams();
+            foreach (var player in BasePlayer.activePlayerList)
+                OnPlayerConnected(player);
+        }
+
+        private void Unload()
+        {
+            if (_phaseTimer != null)
+                _phaseTimer.Destroy();
+            if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
+                _zoneMarker.Kill();
+            foreach (var player in BasePlayer.activePlayerList)
+                CuiHelper.DestroyUi(player, HudName);
+        }
+
+        private void ValidateConfig()
+        {
+            if (_config.DayDurationMinutes <= 0f || _config.NightDurationMinutes < 0f)
+                throw new InvalidOperationException("Day duration must be positive and night duration cannot be negative.");
+            if (_config.DayEndRadiusFractions == null || _config.DayEndRadiusFractions.Length != 4)
+                throw new InvalidOperationException("DayEndRadiusFractions must contain exactly four values.");
+            if (_config.InitialRadiusFraction <= 0f || _config.InitialRadiusFraction >= 1f)
+                throw new InvalidOperationException("InitialRadiusFraction must be greater than 0 and less than 1.");
+            var previous = _config.InitialRadiusFraction;
+            foreach (var fraction in _config.DayEndRadiusFractions)
+            {
+                if (fraction <= previous || fraction > 1f)
+                    throw new InvalidOperationException("DayEndRadiusFractions must increase and end at no more than 1.0.");
+                previous = fraction;
+            }
+            if (Math.Abs(_config.DayEndRadiusFractions[3] - 1f) > 0.0001f)
+                throw new InvalidOperationException("The fourth day radius must be 1.0 so the zone eventually covers the whole map.");
+            if (!string.Equals(_config.NightMovement, "Hold", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("NightMovement must be either Hold or Continue.");
+            if (_config.SpawnBandGapFraction < 0f || _config.SpawnBandWidthFraction <= 0f)
+                throw new InvalidOperationException("Spawn band gap cannot be negative and its width must be positive.");
+            if (_config.SpawnProtectionSeconds < 0f || _config.PhaseUpdateSeconds <= 0f)
+                throw new InvalidOperationException("Spawn protection cannot be negative and phase update interval must be positive.");
+        }
+
+        private void SaveMatchData()
+        {
+            _matchData.StartedUtc = _matchStartedUtc.ToString("o");
+            Interface.Oxide.DataFileSystem.WriteObject(Name, _matchData);
+        }
+
+        private bool CanUseServerConsole(ConsoleSystem.Arg arg)
+        {
+            if (arg.Connection != null)
+            {
+                arg.ReplyWith("Use the Rust server console for Last Circle admin commands.");
+                return false;
+            }
+            if (_matchData == null || _phaseTimer == null)
+            {
+                arg.ReplyWith("Last Circle is not initialized yet.");
+                return false;
+            }
+            return true;
+        }
+
+        [ConsoleCommand("lastcircle.status")]
+        private void ConsoleStatusCommand(ConsoleSystem.Arg arg)
+        {
+            if (!CanUseServerConsole(arg))
+                return;
+            var phase = GetPhase();
+            arg.ReplyWith($"Last Circle: Day {phase.Day} {(phase.IsNight ? "night" : "day")}, " +
+                          $"{phase.Movement}, PvP radius {phase.Radius:0}m, " +
+                          $"next phase in {phase.SecondsToChange:0}s. Started UTC: {_matchStartedUtc:o}.\n" +
+                          "To begin a fresh match clock: lastcircle.reset confirm");
+        }
+
+        [ConsoleCommand("lastcircle.reset")]
+        private void ConsoleResetCommand(ConsoleSystem.Arg arg)
+        {
+            if (!CanUseServerConsole(arg))
+                return;
+            if (arg.Args == null || arg.Args.Length != 1 ||
+                !arg.Args[0].Equals("confirm", StringComparison.OrdinalIgnoreCase))
+            {
+                arg.ReplyWith("Usage: lastcircle.reset confirm. Resets the timer, opening-spawn tracking, " +
+                              "elimination and TC switch counts; keeps buildings and designated main TCs.");
+                return;
+            }
+            ResetMatch();
+            arg.ReplyWith("Last Circle reset to Day 1 and saved. No players were teleported. Main TCs retained.");
+        }
+
+        private void ResetMatch()
+        {
+            var startedUtc = DateTime.UtcNow;
+            var data = new MatchData { StartedUtc = startedUtc.ToString("o") };
+            Interface.Oxide.DataFileSystem.WriteObject(Name, data);
+            _matchData = data;
+            _matchStartedUtc = startedUtc;
+            _announcedDay = -1;
+            _announcedNight = false;
+            _winnerDeclared = false;
+            _spawnProtection.Clear();
+            _playerTeams.Clear();
+            _alive.Clear();
+            foreach (var team in _teams.Values)
+            {
+                team.VoluntaryChanges = 0;
+                team.RespawnsDisabled = false;
+            }
+            RefreshTeams();
+            UpdatePhase();
+        }
+
+        private void UpdatePhase()
+        {
+            var phase = GetPhase();
+            UpdateMarker(phase);
+            foreach (var player in BasePlayer.activePlayerList)
+                ShowHud(player, phase);
+            if (phase.Day != _announcedDay || phase.IsNight != _announcedNight)
+            {
+                _announcedDay = phase.Day;
+                _announcedNight = phase.IsNight;
+                PrintToChat($"<color=#f0ad4e>Last Circle:</color> Day {phase.Day}{(phase.IsNight ? " night" : "")} — PvP radius {phase.Radius:0}m.");
+            }
+
+            if (phase.Radius >= _mapRadius * 0.999f)
+            {
+                BeginFinalCircle();
+            }
+        }
+
+        private void BeginFinalCircle()
+        {
+            RefreshTeams();
+            foreach (var team in _teams)
+            {
+                if (team.Value.MainTcId == 0)
+                    team.Value.RespawnsDisabled = true;
+            }
+            CheckWinner();
+        }
+
+        private void RefreshTeams()
+        {
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || player.IsNpc)
+                    continue;
+                var teamKey = GetTeamKey(player);
+                if (!_teams.ContainsKey(teamKey))
+                    _teams[teamKey] = new TeamState();
+                _playerTeams[player.userID] = teamKey;
+                if (!_alive.ContainsKey(teamKey))
+                    _alive[teamKey] = true;
+            }
+        }
+
+        private string GetTeamKey(BasePlayer player)
+        {
+            if (player.currentTeam != 0)
+                return "team-" + player.currentTeam;
+            return "solo-" + player.userID;
+        }
+
+        private TeamState GetTeam(BasePlayer player)
+        {
+            var key = GetTeamKey(player);
+            TeamState team;
+            if (!_teams.TryGetValue(key, out team))
+            {
+                team = new TeamState();
+                _teams[key] = team;
+            }
+            _playerTeams[player.userID] = key;
+            return team;
+        }
+
+        private class Phase
+        {
+            public int Day;
+            public bool IsNight;
+            public float Radius;
+            public double SecondsToChange;
+            public string Movement;
+        }
+
+        private Phase GetPhase()
+        {
+            var elapsed = Math.Max(0d, (DateTime.UtcNow - _matchStartedUtc).TotalSeconds);
+            var daySeconds = _config.DayDurationMinutes * 60d;
+            var nightSeconds = _config.NightDurationMinutes * 60d;
+            var cycleSeconds = daySeconds + nightSeconds;
+            var completedCycles = (int)(elapsed / cycleSeconds);
+
+            if (completedCycles >= 4)
+                return new Phase { Day = 4, IsNight = true, Radius = _mapRadius, Movement = "Final circle", SecondsToChange = 0 };
+
+            var dayIndex = Math.Min(completedCycles, 3);
+            var withinCycle = elapsed - completedCycles * cycleSeconds;
+            var isNight = withinCycle >= daySeconds && nightSeconds > 0d;
+            var startFraction = dayIndex == 0 ? _config.InitialRadiusFraction : _config.DayEndRadiusFractions[dayIndex - 1];
+            var endFraction = _config.DayEndRadiusFractions[dayIndex];
+            var progressDuration = string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase)
+                ? cycleSeconds
+                : daySeconds;
+            var progress = progressDuration <= 0d ? 1f : (float)Math.Min(1d, withinCycle / progressDuration);
+            var fraction = Mathf.Lerp(startFraction, endFraction, progress);
+
+            bool continues = string.Equals(_config.NightMovement, "Continue", StringComparison.OrdinalIgnoreCase);
+            bool final = dayIndex == 3 && progress >= 1f;
+            return new Phase
+            {
+                Day = dayIndex + 1,
+                IsNight = isNight,
+                Radius = fraction * _mapRadius,
+                Movement = final ? "Final circle" : isNight && !continues ? "Paused" : "Growing",
+                SecondsToChange = final ? 0 : (isNight ? cycleSeconds - withinCycle : daySeconds - withinCycle)
+            };
+        }
+
+        private void UpdateMarker(Phase phase)
+        {
+            if (_zoneMarker == null || _zoneMarker.IsDestroyed)
+            {
+                _zoneMarker = GameManager.server.CreateEntity("assets/prefabs/tools/map/genericradiusmarker.prefab", Vector3.zero) as MapMarkerGenericRadius;
+                if (_zoneMarker == null)
+                {
+                    PrintError("Could not create the PvP map marker.");
+                    return;
+                }
+                _zoneMarker.enableSaving = false;
+                _zoneMarker.alpha = 0.3f;
+                _zoneMarker.color1 = new Color(0.9f, 0.12f, 0.08f);
+                _zoneMarker.color2 = new Color(1f, 0.3f, 0.15f);
+                _zoneMarker.radius = phase.Radius / 145f;
+                _zoneMarker.Spawn();
+            }
+            _zoneMarker.radius = phase.Radius / 145f;
+            _zoneMarker.SendUpdate();
+        }
+
+        private void ShowHud(BasePlayer player, Phase phase)
+        {
+            if (player == null || !player.IsConnected || player.IsNpc || _hudPreferences.HiddenPlayers.Contains(player.userID))
+                return;
+            CuiHelper.DestroyUi(player, HudName);
+            var ui = new CuiElementContainer();
+            ui.Add(new CuiPanel
+            {
+                Image = { Color = "0.05 0.05 0.05 0.8" },
+                RectTransform = { AnchorMin = "0.015 0.78", AnchorMax = "0.24 0.94" }
+            }, "Hud", HudName);
+            var time = TimeSpan.FromSeconds(Math.Max(0, phase.SecondsToChange));
+            string countdown = phase.Movement == "Final circle" ? "Whole map: PvP" :
+                (phase.IsNight ? "Day begins in " : "Night begins in ") + time.ToString(@"hh\:mm\:ss");
+            string location = IsInside(player.transform.position, phase.Radius)
+                ? "<color=#ff7474>INSIDE PVP ZONE</color>"
+                : "<color=#8fe6a0>OUTSIDE PVP ZONE</color>";
+            ui.Add(new CuiLabel
+            {
+                Text = { Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
+                RectTransform = { AnchorMin = "0.04 0.04", AnchorMax = "0.98 0.96" }
+            }, HudName);
+            CuiHelper.AddUi(player, ui);
+        }
+
+        private void OnPlayerConnected(BasePlayer player)
+        {
+            if (player == null || player.IsNpc)
+                return;
+            timer.Once(3f, () =>
+            {
+                if (player == null || !player.IsConnected || player.IsDead())
+                    return;
+                PlaceAtOpening(player);
+                ShowHud(player, GetPhase());
+            });
+        }
+
+        private bool PlaceAtOpening(BasePlayer player)
+        {
+            if (_matchData.OpeningPlayers.Contains(player.userID))
+                return false;
+            Vector3 point;
+            if (!TryGetSpawnPoint(out point))
+            {
+                PrintWarning($"Could not find an outer opening spawn for player {player.userID}.");
+                player.ChatMessage("Could not find an opening spawn outside the PvP zone. Please contact an admin.");
+                return false;
+            }
+            player.Teleport(point);
+            if (_config.SpawnProtectionSeconds > 0f)
+                _spawnProtection[player.userID] = DateTime.UtcNow.AddSeconds(_config.SpawnProtectionSeconds);
+            _matchData.OpeningPlayers.Add(player.userID);
+            SaveMatchData();
+            player.ChatMessage("Welcome to Last Circle! You start outside the red PvP zone. Head inward for combat or outward to gather and build.");
+            return true;
+        }
+
+        private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
+        {
+            var victim = entity as BasePlayer;
+            var attacker = info == null ? null : info.InitiatorPlayer;
+            if (victim == null || attacker == null || victim.IsNpc || attacker.IsNpc)
+                return null;
+
+            var now = DateTime.UtcNow;
+            if (IsSpawnProtected(victim.userID, now) || IsSpawnProtected(attacker.userID, now))
+                return true;
+
+            var radius = GetPhase().Radius;
+            if (!IsInside(victim.transform.position, radius) || !IsInside(attacker.transform.position, radius))
+                return true;
+
+            return null;
+        }
+
+        private void OnEntityDeath(BaseCombatEntity entity, HitInfo info)
+        {
+            var tc = entity as BuildingPrivlidge;
+            if (tc == null)
+                return;
+
+            var tcId = tc.net == null ? 0u : (uint)tc.net.ID.Value;
+            foreach (var teamEntry in _teams)
+            {
+                var team = teamEntry.Value;
+                if (team.MainTcId != tcId)
+                    continue;
+
+                team.MainTcId = 0;
+                if (GetPhase().Radius >= _mapRadius * 0.999f)
+                    team.RespawnsDisabled = true;
+                PrintToChat($"<color=#c74c4c>Last Circle:</color> Team {teamEntry.Key} lost its main TC.");
+                if (!team.RespawnsDisabled)
+                    PrintToChat($"<color=#f0ad4e>Last Circle:</color> Team {teamEntry.Key} must designate a replacement main TC.");
+                CheckWinner();
+                break;
+            }
+        }
+
+        private object OnServerCommand(ConsoleSystem.Arg arg)
+        {
+            if (arg == null)
+                return null;
+            var command = arg.cmd == null ? "" : arg.cmd.FullName;
+            if (!command.Equals("global.respawn", StringComparison.OrdinalIgnoreCase) &&
+                !command.Equals("global.respawn_sleepingbag", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var player = arg.Player();
+            if (player != null && IsRespawnsDisabled(player))
+            {
+                player.ChatMessage("You are eliminated: this team no longer has respawn rights.");
+                return true;
+            }
+            return null;
+        }
+
+        private bool IsRespawnsDisabled(BasePlayer player)
+        {
+            if (player == null)
+                return false;
+            var team = GetTeam(player);
+            return team.RespawnsDisabled;
+        }
+
+        private void OnPlayerDeath(BasePlayer player, HitInfo info)
+        {
+            if (player == null || player.IsNpc)
+                return;
+            var team = GetTeam(player);
+            if (team.RespawnsDisabled)
+            {
+                player.ChatMessage("You are eliminated and cannot respawn.");
+                CheckWinner();
+            }
+        }
+
+        private void OnPlayerRespawned(BasePlayer player)
+        {
+            if (player == null || player.IsNpc)
+                return;
+
+            if (!_matchData.OpeningPlayers.Contains(player.userID))
+            {
+                PlaceAtOpening(player);
+                return;
+            }
+            Vector3 spawnPoint;
+            if (!TryGetSpawnPoint(out spawnPoint))
+                return;
+
+            player.Teleport(spawnPoint);
+            if (_config.SpawnProtectionSeconds > 0f)
+                _spawnProtection[player.userID] = DateTime.UtcNow.AddSeconds(_config.SpawnProtectionSeconds);
+            player.ChatMessage($"You spawned in the protected band outside the PvP zone. Protection lasts {_config.SpawnProtectionSeconds:0} seconds.");
+        }
+
+        private bool IsSpawnProtected(ulong userId, DateTime now)
+        {
+            DateTime expires;
+            if (!_spawnProtection.TryGetValue(userId, out expires))
+                return false;
+            if (now < expires)
+                return true;
+            _spawnProtection.Remove(userId);
+            return false;
+        }
+
+        private bool TryGetSpawnPoint(out Vector3 spawnPoint)
+        {
+            spawnPoint = Vector3.zero;
+            var phase = GetPhase();
+            var innerRadius = phase.Radius + _config.SpawnBandGapFraction * _mapRadius;
+            var outerRadius = innerRadius + _config.SpawnBandWidthFraction * _mapRadius;
+            var usableOuterRadius = _mapRadius - 30f;
+            if (innerRadius >= usableOuterRadius)
+                return false;
+            outerRadius = Mathf.Min(outerRadius, usableOuterRadius);
+
+            for (var attempt = 0; attempt < 30; attempt++)
+            {
+                var angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                var radius = Mathf.Sqrt(UnityEngine.Random.Range(innerRadius * innerRadius, outerRadius * outerRadius));
+                var point = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                var terrainHeight = TerrainMeta.HeightMap.GetHeight(point);
+                var waterHeight = TerrainMeta.WaterMap.GetHeight(point);
+                if (terrainHeight <= waterHeight + 1f)
+                    continue;
+
+                point.y = terrainHeight + 1.5f;
+                spawnPoint = point;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsInside(Vector3 position, float radius)
+        {
+            var offset = new Vector2(position.x, position.z);
+            return offset.sqrMagnitude <= radius * radius;
+        }
+
+        [ChatCommand("lastcircle")]
+        private void StatusCommand(BasePlayer player, string command, string[] args)
+        {
+            if (player == null)
+                return;
+
+            if (args != null && args.Length > 0 && args[0].Equals("hud", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_hudPreferences.HiddenPlayers.Remove(player.userID))
+                {
+                    Interface.Oxide.DataFileSystem.WriteObject(HudDataName, _hudPreferences);
+                    ShowHud(player, GetPhase());
+                    player.ChatMessage("Last Circle HUD shown. Use /lastcircle hud to hide it.");
+                }
+                else
+                {
+                    _hudPreferences.HiddenPlayers.Add(player.userID);
+                    Interface.Oxide.DataFileSystem.WriteObject(HudDataName, _hudPreferences);
+                    CuiHelper.DestroyUi(player, HudName);
+                    player.ChatMessage("Last Circle HUD hidden. Use /lastcircle hud to show it.");
+                }
+                return;
+            }
+
+            if (args != null && args.Length > 0 && args[0].Equals("tc", StringComparison.OrdinalIgnoreCase))
+            {
+                SetMainTcFromAim(player);
+                return;
+            }
+
+            var phase = GetPhase();
+            var inner = phase.Radius + _config.SpawnBandGapFraction * _mapRadius;
+            var outer = Mathf.Min(inner + _config.SpawnBandWidthFraction * _mapRadius, _mapRadius - 30f);
+            var team = GetTeam(player);
+            player.ChatMessage($"Day {phase.Day}{(phase.IsNight ? " night" : "")}. PvP radius: {phase.Radius:0}m. " +
+                               (inner < outer
+                                   ? $"Protected spawn band: {inner:0}–{outer:0}m from map center."
+                                   : "The zone now covers the map; no outer spawn band remains.") +
+                               (team.MainTcId == 0
+                                   ? " No main TC designated."
+                                   : $" Main TC: {team.MainTcId}. Voluntary changes: {team.VoluntaryChanges}/3."));
+        }
+
+        private void SetMainTcFromAim(BasePlayer player)
+        {
+            var team = GetTeam(player);
+            if (GetPhase().Radius >= _mapRadius * 0.999f)
+            {
+                player.ChatMessage("Main TC changes are locked after the final circle begins.");
+                return;
+            }
+
+            RaycastHit hit;
+            if (!Physics.Raycast(player.eyes.HeadRay(), out hit, 10f))
+            {
+                player.ChatMessage("Look at a Tool Cupboard and use /lastcircle tc.");
+                return;
+            }
+
+            var tc = hit.GetEntity() as BuildingPrivlidge;
+            if (tc == null)
+            {
+                player.ChatMessage("You are not looking at a Tool Cupboard.");
+                return;
+            }
+
+            if (!tc.IsAuthed(player))
+            {
+                player.ChatMessage("You must be authorized on that Tool Cupboard.");
+                return;
+            }
+
+            var tcId = tc.net == null ? 0u : (uint)tc.net.ID.Value;
+            if (tcId == 0)
+            {
+                player.ChatMessage("Could not identify that Tool Cupboard.");
+                return;
+            }
+
+            foreach (var entry in _teams)
+            {
+                if (entry.Key != GetTeamKey(player) && entry.Value.MainTcId == tcId)
+                {
+                    player.ChatMessage("That Tool Cupboard is already designated by another team.");
+                    return;
+                }
+            }
+
+            if (team.MainTcId == tcId)
+            {
+                player.ChatMessage("This Tool Cupboard is already your team's main TC.");
+                return;
+            }
+
+            var destroyedReplacement = team.MainTcId == 0;
+            if (!destroyedReplacement)
+            {
+                if (team.VoluntaryChanges >= 3)
+                {
+                    player.ChatMessage("Your team has used all three voluntary main TC changes.");
+                    return;
+                }
+                team.VoluntaryChanges++;
+            }
+
+            team.MainTcId = tcId;
+            team.RespawnsDisabled = false;
+            player.ChatMessage(destroyedReplacement
+                ? $"Replacement main TC set: {tcId}."
+                : $"Main TC changed to {tcId}. Changes used: {team.VoluntaryChanges}/3.");
+        }
+
+        private void CheckWinner()
+        {
+            if (_winnerDeclared || GetPhase().Radius < _mapRadius * 0.999f)
+                return;
+
+            RefreshTeams();
+            var contenders = new List<string>();
+            foreach (var entry in _teams)
+            {
+                if (!entry.Value.RespawnsDisabled)
+                {
+                    contenders.Add(entry.Key);
+                    continue;
+                }
+
+                var aliveMember = false;
+                foreach (var player in BasePlayer.activePlayerList)
+                {
+                    if (player != null && !player.IsNpc && GetTeamKey(player) == entry.Key && !player.IsDead())
+                    {
+                        aliveMember = true;
+                        break;
+                    }
+                }
+                if (aliveMember)
+                    contenders.Add(entry.Key);
+            }
+
+            if (contenders.Count == 1)
+            {
+                _winnerDeclared = true;
+                PrintToChat($"<color=#69c769>Last Circle:</color> Team {contenders[0]} wins.");
+            }
+            else if (contenders.Count == 0)
+            {
+                _winnerDeclared = true;
+                PrintToChat("<color=#69c769>Last Circle:</color> No surviving team. Draw.");
+            }
+        }
+    }
+}

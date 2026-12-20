@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <CarbonTargetsPath Condition="'$(CarbonTargetsPath)' == ''">..\RoundPreviewServer\Carbon.targets</CarbonTargetsPath>
+  </PropertyGroup>
+  <Import Project="$(CarbonTargetsPath)" />
+  <ItemGroup>
+    <Compile Include="LastCircleArena.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,467 @@
+using System;
+using System.Collections.Generic;
+using Oxide.Core;
+using UnityEngine;
+
+namespace Oxide.Plugins
+{
+    [Info("LastCircleArena", "Copilot", "0.7.0")]
+    [Description("Ruined central compound and scattered loot for the round-map preview.")]
+    public class LastCircleArena : RustPlugin
+    {
+        private const string PreviewIdentity = "last_circle_round_preview";
+        private const string EliteCrate = "assets/bundled/prefabs/radtown/crate_elite.prefab";
+        private const string BasicCrate = "assets/bundled/prefabs/radtown/crate_normal_2.prefab";
+        private const string Foundation = "assets/prefabs/building core/foundation/foundation.prefab";
+        private const string Floor = "assets/prefabs/building core/floor/floor.prefab";
+        private const string Wall = "assets/prefabs/building core/wall/wall.prefab";
+        private const string Doorway = "assets/prefabs/building core/wall.frame/wall.frame.prefab";
+        private const string Window = "assets/prefabs/building core/wall.window/wall.window.prefab";
+        private const string Concrete = "assets/prefabs/deployable/barricades/barricade.concrete.prefab";
+        private const string Sandbags = "assets/prefabs/deployable/barricades/barricade.sandbags.prefab";
+        private const string Willow = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_willow_a.prefab";
+        private const string Spicebush = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_spicebush_c.prefab";
+        private const string SmallWillow = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_willow_b.prefab";
+        private const string SmallSpicebush = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_spicebush_a.prefab";
+        private const int ShelterCount = 20;
+        private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
+        private static readonly Vector3[] CratePositions = CreateCratePositions();
+        private static readonly string[] BushPrefabs = { Willow, Spicebush, SmallWillow, SmallSpicebush };
+        private readonly HashSet<BaseEntity> _scenery = new HashSet<BaseEntity>();
+        private readonly Dictionary<int, BaseEntity> _crates = new Dictionary<int, BaseEntity>();
+        private Timer _refreshTimer;
+        private NativeTownData _nativeTown;
+
+        private class NativeTownData
+        {
+            public string MapName;
+            public int BuildingCount;
+            public Vector3[] Crates;
+            public int WorldSize;
+            public float OpeningPvpRadius;
+            public float CenterRadius;
+            public float[] CrateRotations;
+            public uint[] CrateBuildingIds;
+        }
+
+        private class Placement
+        {
+            public string Prefab;
+            public Vector3 Position;
+            public float Rotation;
+            public bool Building;
+            public BuildingGrade.Enum Grade = BuildingGrade.Enum.Stone;
+        }
+
+        private class Shelter
+        {
+            public Vector3 Center;
+            public float Rotation;
+            public int Width;
+            public int Depth;
+            public float Clearance;
+            public BuildingGrade.Enum Grade;
+        }
+
+        private void OnServerInitialized()
+        {
+            if (!string.Equals(ConVar.Server.identity, PreviewIdentity, StringComparison.Ordinal))
+            {
+                Puts("Arena preview disabled: this is not the round-map preview server.");
+                return;
+            }
+            Uri mapUri;
+            bool nativeMap = Uri.TryCreate(ConVar.Server.levelurl, UriKind.Absolute, out mapUri) &&
+                (mapUri.AbsolutePath.EndsWith("/lastcircle-town-v1.map", StringComparison.Ordinal) ||
+                mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v2.map", StringComparison.Ordinal) ||
+                mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v3.map", StringComparison.Ordinal));
+            if (nativeMap || string.Equals(Environment.GetEnvironmentVariable("LAST_CIRCLE_ARENA_LAYOUT"), "native-town", StringComparison.Ordinal))
+            {
+                bool corrected = nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v3.map", StringComparison.Ordinal);
+                bool warzone = corrected || nativeMap && mapUri.AbsolutePath.EndsWith("/lastcircle-warzone-v2.map", StringComparison.Ordinal);
+                _nativeTown = Interface.Oxide.DataFileSystem.ReadObject<NativeTownData>(corrected ? "LastCircleWarzoneV3" :
+                    warzone ? "LastCircleWarzoneV2" : "LastCircleNativeTown");
+                ValidateNativeTown(_nativeTown, ConVar.Server.levelurl);
+                if (warzone && TerrainMeta.Size.x != _nativeTown.WorldSize)
+                    throw new InvalidOperationException("Warzone loot data requires the matching 6000m world.");
+                Puts($"Native town scenery is baked into the map: {_nativeTown.BuildingCount} building sites. Runtime ruins are disabled.");
+            }
+            else
+            {
+                BuildCompound();
+            }
+            RefreshCrates();
+            _refreshTimer = timer.Every(300f, RefreshCrates);
+        }
+
+        private static void ValidateNativeTown(NativeTownData data, string mapUrl)
+        {
+            Uri uri;
+            bool corrected = data != null && data.MapName == "lastcircle-warzone-v3.map";
+            bool warzone = corrected || data != null && data.MapName == "lastcircle-warzone-v2.map";
+            bool town = data != null && data.MapName == "lastcircle-town-v1.map";
+            if ((!warzone && !town) || data.BuildingCount != (warzone ? 12 : 16) ||
+                data.Crates == null || data.Crates.Length != 48 ||
+                !Uri.TryCreate(mapUrl, UriKind.Absolute, out uri) ||
+                !uri.AbsolutePath.EndsWith("/" + data.MapName, StringComparison.Ordinal))
+                throw new InvalidOperationException("Native arena requires a matching versioned map URL and loot data.");
+            if (warzone && (data.WorldSize != 6000 || data.OpeningPvpRadius != 200f || data.CenterRadius != 250f))
+                throw new InvalidOperationException("Warzone dimensions or opening PvP settings are invalid.");
+            if (corrected && (data.CrateRotations == null || data.CrateRotations.Length != 48 ||
+                data.CrateBuildingIds == null || data.CrateBuildingIds.Length != 48))
+                throw new InvalidOperationException("Warzone v3 requires matching building IDs and crate rotations.");
+            for (int i = 0; i < data.Crates.Length; i++)
+            {
+                var position = data.Crates[i];
+                if (float.IsNaN(position.x) || float.IsInfinity(position.x) || float.IsNaN(position.z) ||
+                    float.IsInfinity(position.z) || float.IsNaN(position.y) || float.IsInfinity(position.y) ||
+                    (corrected ? position.y < 0f || position.y > 7f : position.y != 0f) ||
+                    position.x * position.x + position.z * position.z > (warzone ? 250f * 250f : 400f * 400f))
+                    throw new InvalidOperationException($"Native town crate {i} has an invalid position.");
+                if (corrected && (float.IsNaN(data.CrateRotations[i]) || float.IsInfinity(data.CrateRotations[i]) ||
+                    data.CrateRotations[i] < 0f || data.CrateRotations[i] >= 360f || data.CrateBuildingIds[i] == 0))
+                    throw new InvalidOperationException($"Native town crate {i} has invalid building metadata.");
+                for (int other = 0; other < i; other++)
+                    if ((position - data.Crates[other]).sqrMagnitude < (corrected ? 2.25f : 36f))
+                        throw new InvalidOperationException($"Native town crate {i} overlaps another loot position.");
+            }
+        }
+
+        private static List<Placement> CreateLayout()
+        {
+            var result = new List<Placement>();
+            var random = new System.Random(43127);
+            var shelters = CreateShelters();
+            foreach (var shelter in shelters)
+            {
+                float roofCoverage = (float)random.NextDouble() * 0.65f + 0.25f;
+                for (int x = 0; x < shelter.Width; x++)
+                {
+                    for (int z = 0; z < shelter.Depth; z++)
+                    {
+                        var local = new Vector3((x - (shelter.Width - 1) / 2f) * 3f, 0f, (z - (shelter.Depth - 1) / 2f) * 3f);
+                        AddBuildingPiece(result, shelter, Foundation, local, 0f);
+                        if (random.NextDouble() < roofCoverage)
+                            AddBuildingPiece(result, shelter, Floor, local + Vector3.up * 3f, 0f);
+                    }
+                }
+                for (int side = 0; side < 4; side++)
+                {
+                    var sideRotation = Quaternion.Euler(0f, side * 90f, 0f);
+                    int segments = side % 2 == 0 ? shelter.Width : shelter.Depth;
+                    float distance = (side % 2 == 0 ? shelter.Depth : shelter.Width) * 1.5f;
+                    int entrance = random.Next(segments);
+                    for (int segment = 0; segment < segments; segment++)
+                    {
+                        bool doorway = side % 2 == 0 && segment == entrance;
+                        if (!doorway && random.NextDouble() < 0.18)
+                            continue;
+                        var local = sideRotation * new Vector3((segment - (segments - 1) / 2f) * 3f, 0f, -distance);
+                        string prefab = doorway ? Doorway : random.NextDouble() < 0.4 ? Window : Wall;
+                        AddBuildingPiece(result, shelter, prefab, local, side * 90f);
+                    }
+                }
+                if (shelter.Depth >= 3)
+                {
+                    int doorway = random.Next(shelter.Width);
+                    for (int segment = 0; segment < shelter.Width; segment++)
+                    {
+                        var local = new Vector3((segment - (shelter.Width - 1) / 2f) * 3f, 0f, shelter.Depth % 2 == 0 ? 0f : 1.5f);
+                        AddBuildingPiece(result, shelter, segment == doorway ? Doorway : Wall, local, 0f);
+                    }
+                }
+            }
+            for (int i = 0; i < 80; i++)
+            {
+                bool placed = false;
+                for (int attempt = 0; attempt < 2000 && !placed; attempt++)
+                {
+                    var position = RandomPoint(random, 170f);
+                    if (!CanPlaceDecoration(position, shelters, result, 4f))
+                        continue;
+                    result.Add(new Placement { Prefab = i % 5 == 0 ? Wall : i % 2 == 0 ? Concrete : Sandbags, Position = position,
+                        Rotation = (float)random.NextDouble() * 360f, Building = i % 5 == 0 });
+                    placed = true;
+                }
+                if (!placed)
+                    throw new InvalidOperationException("Could not place arena cover with the required clearances.");
+            }
+            var patches = new List<Vector3>();
+            for (int i = 0; i < 32; i++)
+                patches.Add(RandomPoint(random, 160f));
+            int bushes = 0;
+            for (int attempt = 0; attempt < 20000 && bushes < 320; attempt++)
+            {
+                var position = patches[random.Next(patches.Count)] + RandomPoint(random, 18f);
+                if (!CanPlaceDecoration(position, shelters, result, 2f))
+                    continue;
+                result.Add(new Placement { Prefab = BushPrefabs[random.Next(BushPrefabs.Length)], Position = position,
+                    Rotation = (float)random.NextDouble() * 360f });
+                bushes++;
+            }
+            if (bushes != 320)
+                throw new InvalidOperationException("Could not place all arena bushes with the required clearances.");
+            return result;
+        }
+
+        private static List<Shelter> CreateShelters()
+        {
+            var random = new System.Random(71339);
+            var result = new List<Shelter>();
+            for (int i = 0; i < ShelterCount; i++)
+            {
+                int width = i % 5 == 0 ? 5 : i % 5 == 1 ? 4 : i % 5 == 2 ? 3 : 2;
+                int depth = width >= 5 ? 4 : width >= 3 ? 3 : random.Next(2, 4);
+                float clearance = Mathf.Sqrt(width * width + depth * depth) * 1.5f + 2f;
+                bool placed = false;
+                for (int attempt = 0; attempt < 4000 && !placed; attempt++)
+                {
+                    var position = RandomPoint(random, 165f - clearance);
+                    if (Mathf.Abs(position.x) < clearance + 7f || Mathf.Abs(position.z) < clearance + 7f ||
+                        position.sqrMagnitude < (clearance + 12f) * (clearance + 12f))
+                        continue;
+                    int quadrant = (position.x > 0 ? 1 : 0) + (position.z > 0 ? 2 : 0);
+                    if (quadrant != i % 4)
+                        continue;
+                    bool blocked = false;
+                    foreach (var other in result)
+                        if ((position - other.Center).sqrMagnitude < (clearance + other.Clearance + 7f) * (clearance + other.Clearance + 7f))
+                            blocked = true;
+                    foreach (var crate in CratePositions)
+                        if ((position - crate).sqrMagnitude < (clearance + 5f) * (clearance + 5f))
+                            blocked = true;
+                    if (blocked)
+                        continue;
+                    result.Add(new Shelter { Center = position, Width = width, Depth = depth, Clearance = clearance,
+                        Rotation = (float)random.NextDouble() * 360f,
+                        Grade = width == 2 ? BuildingGrade.Enum.Wood : width == 5 ? BuildingGrade.Enum.Metal : BuildingGrade.Enum.Stone });
+                    placed = true;
+                }
+                if (!placed)
+                    throw new InvalidOperationException($"Could not place arena building {i} without blocking lanes or loot.");
+            }
+            return result;
+        }
+
+        private static Vector3 RandomPoint(System.Random random, float radius)
+        {
+            float angle = (float)random.NextDouble() * Mathf.PI * 2f;
+            float distance = Mathf.Sqrt((float)random.NextDouble()) * radius;
+            return new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
+        }
+
+        private static bool CanPlaceDecoration(Vector3 position, List<Shelter> shelters, List<Placement> placements, float clearance)
+        {
+            if (position.sqrMagnitude < 144f || position.sqrMagnitude > 175f * 175f ||
+                Mathf.Abs(position.x) < 7f + clearance || Mathf.Abs(position.z) < 7f + clearance)
+                return false;
+            foreach (var shelter in shelters)
+                if ((position - shelter.Center).sqrMagnitude < (shelter.Clearance + clearance) * (shelter.Clearance + clearance))
+                    return false;
+            foreach (var crate in CratePositions)
+                if ((position - crate).sqrMagnitude < 25f)
+                    return false;
+            foreach (var placement in placements)
+                if ((position - new Vector3(placement.Position.x, 0f, placement.Position.z)).sqrMagnitude < clearance * clearance)
+                    return false;
+            return true;
+        }
+
+        private static void AddBuildingPiece(List<Placement> result, Shelter shelter, string prefab, Vector3 local, float rotation)
+        {
+            result.Add(new Placement { Prefab = prefab, Position = shelter.Center + Quaternion.Euler(0f, shelter.Rotation, 0f) * local,
+                Rotation = shelter.Rotation + rotation, Building = true, Grade = shelter.Grade });
+        }
+
+        private static Vector3[] CreateCratePositions()
+        {
+            var random = new System.Random(90217);
+            var result = new Vector3[48];
+            for (int i = 0; i < result.Length; i++)
+            {
+                bool placed = false;
+                for (int attempt = 0; attempt < 2000 && !placed; attempt++)
+                {
+                    float radius = CrateRadii[i / 8] + (float)random.NextDouble() * 14f - 7f;
+                    float angle = (float)random.NextDouble() * Mathf.PI * 2f;
+                    var position = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                    if (Mathf.Abs(position.x) < 7f || Mathf.Abs(position.z) < 7f)
+                        continue;
+                    bool blocked = false;
+                    for (int other = 0; other < i; other++)
+                        if ((position - result[other]).sqrMagnitude < 36f)
+                            blocked = true;
+                    if (blocked)
+                        continue;
+                    result[i] = position;
+                    placed = true;
+                }
+                if (!placed)
+                    throw new InvalidOperationException($"Could not place arena crate {i} with sufficient clearance.");
+            }
+            return result;
+        }
+
+        private static Vector3 GetCratePosition(int index)
+        {
+            return CratePositions[index];
+        }
+
+        private void BuildCompound()
+        {
+            var layout = CreateLayout();
+            var checkedPrefabs = new HashSet<string>();
+            foreach (var placement in layout)
+            {
+                if (checkedPrefabs.Add(placement.Prefab) && GameManager.server.FindPrefab(placement.Prefab) == null)
+                    throw new InvalidOperationException($"Arena prefab missing: {placement.Prefab}");
+            }
+            foreach (var placement in layout)
+            {
+                var position = placement.Position;
+                float height = TerrainMeta.HeightMap.GetHeight(position);
+                if (height <= TerrainMeta.WaterMap.GetHeight(position) + 1f)
+                    throw new InvalidOperationException($"Arena scenery is underwater at {position}.");
+                position.y += height + (placement.Building ? 0.3f : 0.05f);
+                var entity = GameManager.server.CreateEntity(placement.Prefab, position, Quaternion.Euler(0f, placement.Rotation, 0f));
+                if (entity == null)
+                    throw new InvalidOperationException($"Could not create arena scenery: {placement.Prefab}");
+                var block = entity as BuildingBlock;
+                if (placement.Building && block == null)
+                {
+                    entity.Kill();
+                    throw new InvalidOperationException($"Arena construction prefab is not a building block: {placement.Prefab}");
+                }
+                entity.enableSaving = false;
+                _scenery.Add(entity);
+                if (block != null)
+                {
+                    block.grounded = true;
+                }
+                entity.Spawn();
+                if (block != null)
+                {
+                    block.SetGrade(placement.Grade);
+                    block.health = block.MaxHealth();
+                    block.UpdateSkin();
+                }
+            }
+            int bushes = layout.FindAll(placement => Array.IndexOf(BushPrefabs, placement.Prefab) >= 0).Count;
+            Puts($"Central compound spawned: {_scenery.Count}/{layout.Count} scenery pieces, {ShelterCount} ruined buildings, {bushes} bushes.");
+        }
+
+        private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
+        {
+            return _scenery.Contains(entity) ? (object)true : null;
+        }
+
+        private void RefreshCrates()
+        {
+            for (int i = 0; i < 48; i++)
+            {
+                BaseEntity existing;
+                if (_crates.TryGetValue(i, out existing) && existing != null && !existing.IsDestroyed)
+                    continue;
+
+                var position = _nativeTown == null ? GetCratePosition(i) : _nativeTown.Crates[i];
+                float height = TerrainMeta.HeightMap.GetHeight(position);
+                if (height <= TerrainMeta.WaterMap.GetHeight(position) + 1f)
+                {
+                    PrintError($"Arena crate {i} is underwater; skipping this position.");
+                    continue;
+                }
+                bool corrected = _nativeTown != null && _nativeTown.MapName == "lastcircle-warzone-v3.map";
+                Quaternion rotation = Quaternion.Euler(0f, corrected ? _nativeTown.CrateRotations[i] : 0f, 0f);
+                if (corrected)
+                {
+                    position.y += height;
+                    RaycastHit hit;
+                    if (!Physics.Raycast(position + Vector3.up * 0.75f, Vector3.down, out hit, 1.5f,
+                        Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore) ||
+                        hit.normal.y < 0.9f)
+                    {
+                        PrintError($"Arena crate {i} has no walkable surface at its authored floor height.");
+                        continue;
+                    }
+                    position.y = hit.point.y + 0.15f;
+                }
+                else
+                    position.y = height + 0.2f;
+                var entity = GameManager.server.CreateEntity(i < 8 ? EliteCrate : BasicCrate, position, rotation) as LootContainer;
+                if (entity == null)
+                {
+                    PrintError($"Could not create arena crate {i}.");
+                    continue;
+                }
+                entity.enableSaving = false;
+                if (i >= 8 && i < 32)
+                {
+                    entity.initialLootSpawn = false;
+                    entity.minSecondsBetweenRefresh = 0f;
+                    entity.maxSecondsBetweenRefresh = 0f;
+                }
+                entity.Spawn();
+                _crates[i] = entity;
+                if (i >= 8 && i < 32)
+                {
+                    FillSupplies(entity, i);
+                }
+            }
+            Puts($"Round-map arena loot checked: {_crates.Count} crate positions.");
+        }
+
+        private void FillSupplies(LootContainer crate, int index)
+        {
+            var inventory = crate.inventory;
+            if (inventory == null)
+                throw new InvalidOperationException($"Arena supply crate {index} has no inventory.");
+            foreach (var item in new List<Item>(inventory.itemList))
+                item.Remove();
+            inventory.capacity = Math.Max(inventory.capacity, 6);
+            if (index < 16)
+            {
+                AddItem(inventory, index % 2 == 0 ? "pistol.semiauto" : "shotgun.pump", 1);
+                AddItem(inventory, index % 2 == 0 ? "ammo.pistol" : "ammo.shotgun", index % 2 == 0 ? 32 : 12);
+                AddItem(inventory, "scrap", 25);
+            }
+            else if (index < 24)
+            {
+                AddItem(inventory, "syringe.medical", 2);
+                AddItem(inventory, "bandage", 3);
+                AddItem(inventory, "cloth", 30);
+            }
+            else
+            {
+                AddItem(inventory, "can.beans", 2);
+                AddItem(inventory, "chocolate", 2);
+                AddItem(inventory, "granolabar", 2);
+            }
+        }
+
+        private void AddItem(ItemContainer inventory, string shortname, int amount)
+        {
+            var item = ItemManager.CreateByName(shortname, amount);
+            if (item == null)
+                throw new InvalidOperationException($"Arena loot item missing: {shortname}");
+            if (!item.MoveToContainer(inventory))
+            {
+                item.Remove();
+                throw new InvalidOperationException($"Could not insert arena loot item: {shortname}");
+            }
+        }
+
+        private void Unload()
+        {
+            if (_refreshTimer != null)
+                _refreshTimer.Destroy();
+            foreach (var crate in _crates.Values)
+                if (crate != null && !crate.IsDestroyed)
+                    crate.Kill();
+            _crates.Clear();
+            foreach (var entity in _scenery)
+                if (entity != null && !entity.IsDestroyed)
+                    entity.Kill();
+            _scenery.Clear();
+        }
+    }
+}

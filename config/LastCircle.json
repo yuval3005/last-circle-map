@@ -1,0 +1,11 @@
+{
+  "DayDurationMinutes": 60.0,
+  "NightDurationMinutes": 30.0,
+  "NightMovement": "Hold",
+  "InitialRadiusFraction": 0.046296296296296294,
+  "DayEndRadiusFractions": [0.25, 0.5, 0.75, 1.0],
+  "SpawnBandGapFraction": 0.015,
+  "SpawnBandWidthFraction": 0.06,
+  "SpawnProtectionSeconds": 20.0,
+  "PhaseUpdateSeconds": 10.0
+}

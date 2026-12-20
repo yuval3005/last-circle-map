@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LZ4AssemblyPath Condition="'$(LZ4AssemblyPath)' == ''">..\RoundPreviewServer\RustDedicated_Data\Managed\LZ4.dll</LZ4AssemblyPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="LZ4">
+      <HintPath>$(LZ4AssemblyPath)</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
