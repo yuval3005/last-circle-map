@@ -26,6 +26,7 @@ namespace Oxide.Plugins
         private const int ShelterCount = 20;
         private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.toptier.prefab"; // armoured door
         private const string WindowBars = "assets/prefabs/building/wall.window.bars/wall.window.bars.toptier.prefab";
+        private const string TowerLight = "assets/bundled/prefabs/static/lantern_on.static.prefab"; // always-lit static lantern
         private const string TowerDoorFrame = "assets/prefabs/building core/wall.frame/wall.frame.prefab";
         private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
@@ -405,6 +406,26 @@ namespace Oxide.Plugins
             arg.ReplyWith("Tower report written to the log.");
         }
 
+        [ConsoleCommand("lastcircle.sockets")]
+        private void ConsoleSockets(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 1) { arg.ReplyWith("Usage: lastcircle.sockets <prefab-path>"); return; }
+            var path = arg.Args[0].ToString();
+            var go = GameManager.server.FindPrefab(path);
+            if (go == null) { arg.ReplyWith("prefab not found: " + path); return; }
+            var ent = go.GetComponent<BaseEntity>();
+            if (ent == null) { arg.ReplyWith("no BaseEntity on prefab"); return; }
+            var pid = ent.prefabID;
+            Puts($"sockets of {path} (prefabID={pid}):");
+            var sockets = PrefabAttribute.server.FindAll<Socket_Base>(pid);
+            if (sockets != null)
+                foreach (var sk in sockets)
+                    Puts($"  socket '{sk.socketName}' pos={sk.position.x:0.00},{sk.position.y:0.00},{sk.position.z:0.00} rot={sk.rotation.eulerAngles.x:0},{sk.rotation.eulerAngles.y:0},{sk.rotation.eulerAngles.z:0} male={sk.male} female={sk.female}");
+            Puts($"  total {sockets?.Length ?? 0} sockets");
+            arg.ReplyWith("sockets written");
+        }
+
         [ConsoleCommand("lastcircle.doorclose")]
         private void ConsoleDoorClose(ConsoleSystem.Arg arg)
         {
@@ -654,12 +675,14 @@ namespace Oxide.Plugins
                         if (level == 0 && side == 0 && segment == 1)
                         {
                             SpawnTowerBlock(TowerDoorFrame, pos, wallYaw);
-                            SpawnTowerDoor(pos, side * 90f, 1);
+                            // the door's 'doorway' male socket sits at (0,1,0)/(90,90,0) - the same pose as wall.frame's
+                            // door-dressing female socket, so the door takes the frame's full transform (same yaw).
+                            SpawnTowerDoor(pos, wallYaw, 1);
                         }
                         else if (level == 14)
                         {
                             SpawnTowerBlock(Window, pos, wallYaw);
-                            SpawnWindowBars(pos, wallYaw);
+                            SpawnWindowBars(pos + Vector3.up, wallYaw); // bars socket is 1 m below the window socket
                         }
                         else
                             SpawnTowerBlock(Wall, pos, wallYaw);
@@ -699,13 +722,17 @@ namespace Oxide.Plugins
             // Two internal stair doors: level 5 (gate into shaft B) and level 10 (gate into shaft C).
             var y5 = y0 + 15f;
             SpawnTowerBlock(TowerDoorFrame, new Vector3(0f, y5, -1.5f), 90f);   // partition along X
-            SpawnTowerDoor(new Vector3(0f, y5, -1.5f), 0f, 6);
+            SpawnTowerDoor(new Vector3(0f, y5, -1.5f), 90f, 6);
             SpawnTowerBlock(Wall, new Vector3(3f, y5, -1.5f), 90f);
 
             var y10 = y0 + 30f;
             SpawnTowerBlock(TowerDoorFrame, new Vector3(1.5f, y10, 0f), 0f);    // partition along Z
-            SpawnTowerDoor(new Vector3(1.5f, y10, 0f), 90f, 11);
+            SpawnTowerDoor(new Vector3(1.5f, y10, 0f), 0f, 11);
             SpawnTowerBlock(Wall, new Vector3(1.5f, y10, 3f), 0f);
+
+            // One static (always-lit) lantern per storey so the tower interior is not pitch dark.
+            for (var level = 0; level < 15; level++)
+                SpawnTowerLight(new Vector3(0f, y0 + level * 3f + 0.1f, 3f)); // cell (0,3): never a stair shaft
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
             Puts($"Centre tower built: {_tower.Count} pieces.");
@@ -770,6 +797,16 @@ namespace Oxide.Plugins
                 _towerBlocks.Add(block);
             }
             _tower.Add(entity);
+        }
+
+        private void SpawnTowerLight(Vector3 position)
+        {
+            var light = GameManager.server.CreateEntity(TowerLight, position, Quaternion.identity);
+            if (light == null)
+                return;
+            light.enableSaving = false;
+            light.Spawn();
+            _tower.Add(light);
         }
 
         private void SpawnTowerDoor(Vector3 position, float yaw, int floor)
