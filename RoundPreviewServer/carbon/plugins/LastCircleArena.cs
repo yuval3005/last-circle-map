@@ -24,8 +24,10 @@ namespace Oxide.Plugins
         private const string SmallWillow = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_willow_b.prefab";
         private const string SmallSpicebush = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_spicebush_a.prefab";
         private const int ShelterCount = 20;
-        private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.metal.prefab";
-        private const string TowerDoorFrame = "assets/prefabs/building core/wall.frame/wall.frame.prefab";
+        private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.toptier.prefab"; // armoured door
+        private const string WindowBars = "assets/prefabs/building/wall.window.bars/wall.window.bars.metal.prefab"; // metal bars are shoot-through
+        private const string TowerLight = "assets/bundled/prefabs/static/torchholder_on.static.prefab"; // always-lit wall torch
+        private const string TowerDoorFrame = "assets/prefabs/building core/wall.doorway/wall.doorway.prefab"; // single-door doorway (has doorway-female sockets)
         private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
         private static readonly Vector3[] CratePositions = CreateCratePositions();
@@ -377,6 +379,167 @@ namespace Oxide.Plugins
             return block != null && _towerBlocks.Contains(block) ? (object)true : null;
         }
 
+        [ConsoleCommand("lastcircle.tower")]
+        private void ConsoleTowerCommand(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            Puts($"Tower: {_tower.Count} entities, {_towerBlocks.Count} blocks, {_towerDoors.Count} doors, armada={(_armadaCrate == null ? "null" : (_armadaCrate.IsDestroyed ? "destroyed" : "alive"))}");
+            foreach (var kv in _towerDoors)
+            {
+                var d = kv.Key;
+                if (d == null) { Puts($"door floor {kv.Value}: null entry"); continue; }
+                if (d.IsDestroyed) { Puts($"door floor {kv.Value}: DESTROYED"); continue; }
+                var c = d as BaseCombatEntity;
+                Puts($"door floor {kv.Value}: alive hp={(c != null ? c.health : -1f):0}/{(c != null ? c.MaxHealth() : 0f):0} pos={d.transform.position.x:0.0},{d.transform.position.y:0.0},{d.transform.position.z:0.0}");
+            }
+            var near = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                var door = ent as Door;
+                if (door != null && door.transform.position.magnitude < 20f)
+                {
+                    near++;
+                    Puts($"near door: {door.ShortPrefabName} hp={door.health:0} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0}");
+                }
+            }
+            Puts($"Doors within 20 m of centre: {near}");
+            arg.ReplyWith("Tower report written to the log.");
+        }
+
+        [ConsoleCommand("lastcircle.sockets")]
+        private void ConsoleSockets(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 1) { arg.ReplyWith("Usage: lastcircle.sockets <prefab-path>"); return; }
+            var path = arg.Args[0].ToString();
+            var go = GameManager.server.FindPrefab(path);
+            if (go == null) { arg.ReplyWith("prefab not found: " + path); return; }
+            var ent = go.GetComponent<BaseEntity>();
+            if (ent == null) { arg.ReplyWith("no BaseEntity on prefab"); return; }
+            var pid = ent.prefabID;
+            Puts($"sockets of {path} (prefabID={pid}):");
+            var sockets = PrefabAttribute.server.FindAll<Socket_Base>(pid);
+            if (sockets != null)
+                foreach (var sk in sockets)
+                    Puts($"  socket '{sk.socketName}' pos={sk.position.x:0.00},{sk.position.y:0.00},{sk.position.z:0.00} rot={sk.rotation.eulerAngles.x:0},{sk.rotation.eulerAngles.y:0},{sk.rotation.eulerAngles.z:0} male={sk.male} female={sk.female}");
+            Puts($"  total {sockets?.Length ?? 0} sockets");
+            arg.ReplyWith("sockets written");
+        }
+
+        [ConsoleCommand("lastcircle.doorbreak")]
+        private void ConsoleDoorBreak(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var floor = 0;
+            if (arg.Args != null && arg.Args.Length > 0) int.TryParse(arg.Args[0].ToString(), out floor);
+            foreach (var kv in new List<KeyValuePair<BaseEntity, int>>(_towerDoors))
+            {
+                if (floor != 0 && kv.Value != floor) continue;
+                var d = kv.Key as BaseCombatEntity;
+                if (d == null || d.IsDestroyed) continue;
+                Puts($"doorbreak: killing floor {kv.Value} door at {d.transform.position.x:0.0},{d.transform.position.y:0.0},{d.transform.position.z:0.0}");
+                d.Die();
+            }
+            arg.ReplyWith("doorbreak done");
+        }
+
+        [ConsoleCommand("lastcircle.doorclose")]
+        private void ConsoleDoorClose(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var mode = arg.Args != null && arg.Args.Length > 0 ? arg.Args[0].ToString() : "cycle";
+            foreach (var kv in _towerDoors)
+            {
+                var d = kv.Key as Door;
+                if (d == null || d.IsDestroyed) continue;
+                if (mode == "open") d.SetOpen(true, true);
+                else if (mode == "close") d.SetOpen(false, true);
+                else { d.SetOpen(true, true); d.SetOpen(false, true); }
+            }
+            Puts("door command sent: " + mode);
+            arg.ReplyWith("door close cycle sent");
+        }
+
+        [ConsoleCommand("lastcircle.towerblocks")]
+        private void ConsoleTowerBlocks(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var i = 0;
+            foreach (var b in _towerBlocks)
+            {
+                if (b == null || b.IsDestroyed) { Puts($"block[{i}] DESTROYED"); i++; continue; }
+                var e = b.transform.eulerAngles;
+                var p = b.transform.position;
+                var bb = b as BuildingBlock;
+                Puts($"block[{i}] {b.ShortPrefabName} pos={p.x:0.00},{p.y:0.00},{p.z:0.00} yaw={e.y:0} grade={(bb != null ? bb.grade.ToString() : "-")}");
+                i++;
+            }
+            arg.ReplyWith("block dump written");
+        }
+
+        private readonly List<BaseEntity> _probes = new List<BaseEntity>();
+
+        [ConsoleCommand("lastcircle.probe")]
+        private void ConsoleProbe(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 4) { arg.ReplyWith("Usage: lastcircle.probe <x> <z> <yaw> <prefab>"); return; }
+            float x, z, yaw;
+            if (!float.TryParse(arg.Args[0].ToString(), out x) || !float.TryParse(arg.Args[1].ToString(), out z) || !float.TryParse(arg.Args[2].ToString(), out yaw)) { arg.ReplyWith("bad numbers"); return; }
+            var prefab = arg.Args[3].ToString();
+            var pos = new Vector3(x, TerrainMeta.HeightMap.GetHeight(new Vector3(x, 0f, z)) + 0.3f, z);
+            var ent = GameManager.server.CreateEntity(prefab, pos, Quaternion.Euler(0f, yaw, 0f));
+            if (ent == null) { arg.ReplyWith("create failed " + prefab); return; }
+            ent.enableSaving = false;
+            var bb = ent as BuildingBlock;
+            if (bb != null) bb.grounded = true;
+            ent.Spawn();
+            if (bb != null) { bb.SetGrade(BuildingGrade.Enum.TopTier); bb.health = bb.MaxHealth(); bb.UpdateSkin(); }
+            _probes.Add(ent);
+            var rb = ent.bounds;
+            Puts($"probe {prefab} at {pos.x:0.0},{pos.y:0.00},{pos.z:0.0} yaw={yaw} bounds={rb.size.x:0.00},{rb.size.y:0.00},{rb.size.z:0.00}");
+            arg.ReplyWith("probe spawned");
+        }
+
+        [ConsoleCommand("lastcircle.probeclear")]
+        private void ConsoleProbeClear(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            foreach (var e in _probes)
+                if (e != null && !e.IsDestroyed) e.Kill();
+            Puts($"probes cleared: {_probes.Count}");
+            _probes.Clear();
+            arg.ReplyWith("probes cleared");
+        }
+
+        [ConsoleCommand("lastcircle.yscan")]
+        private void ConsoleYScan(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            if (arg.Args == null || arg.Args.Length < 2) { arg.ReplyWith("Usage: lastcircle.yscan <x> <z>"); return; }
+            float x, z;
+            if (!float.TryParse(arg.Args[0].ToString(), out x) || !float.TryParse(arg.Args[1].ToString(), out z)) { arg.ReplyWith("bad numbers"); return; }
+            var hits = Physics.RaycastAll(new Vector3(x, 250f, z), Vector3.down, 200f, Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain | Rust.Layers.Mask.Construction, QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
+            Puts($"yscan ({x:0.0},{z:0.0}): {hits.Length} hits");
+            for (var i = 0; i < hits.Length && i < 40; i++)
+                Puts($"  y={hits[i].point.y:0.00} {hits[i].collider.name}");
+            arg.ReplyWith("yscan done");
+        }
+
+        private void OnEntityKill(BaseNetworkable entity)
+        {
+            var killedBlock = entity as BaseEntity;
+            if (killedBlock != null && _towerBlocks.Contains(killedBlock))
+                Puts($"tower piece KILLED: {entity.ShortPrefabName}");
+            var door = entity as Door;
+            if (door == null)
+                return;
+            var p = door.transform.position;
+            if (new Vector2(p.x, p.z).magnitude < 20f) // horizontal only: p.magnitude includes y (~95) and never matched
+                Puts($"tower-area door KILLED: {door.ShortPrefabName} pos={p.x:0.0},{p.y:0.0},{p.z:0.0} isInTowerDoors={_towerDoors.ContainsKey(door)}");
+        }
+
         private void OnEntityDeath(BaseCombatEntity entity, HitInfo info)
         {
             if (entity == null)
@@ -419,11 +582,11 @@ namespace Oxide.Plugins
                 {
                     position.y += height;
                     RaycastHit hit;
-                    if (!Physics.Raycast(position + Vector3.up * 0.75f, Vector3.down, out hit, 1.5f,
-                        Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore) ||
-                        hit.normal.y < 0.9f)
+                    bool gotHit = Physics.Raycast(position + Vector3.up * 0.75f, Vector3.down, out hit, 1.5f,
+                        Rust.Layers.Mask.World | Rust.Layers.Mask.Terrain, QueryTriggerInteraction.Ignore);
+                    if (!gotHit || hit.normal.y < 0.9f)
                     {
-                        PrintError($"Arena crate {i} has no walkable surface at its authored floor height.");
+                        PrintError($"Arena crate {i} has no walkable surface at its authored floor height (y={position.y:0.00} hit={(gotHit ? hit.collider.name + "@" + hit.point.y.ToString("0.00") + " ny=" + hit.normal.y.ToString("0.00") : "none")}).");
                         continue;
                     }
                     position.y = hit.point.y + 0.15f;
@@ -504,49 +667,117 @@ namespace Oxide.Plugins
                 return;
             var ground = TerrainMeta.HeightMap.GetHeight(Vector3.zero);
             var y0 = ground + 0.3f;
-            var offsets = new[] { new Vector2(-1.5f, -1.5f), new Vector2(1.5f, -1.5f), new Vector2(-1.5f, 1.5f), new Vector2(1.5f, 1.5f) };
 
-            // 2x2 foundations (6x6 m footprint at the map centre).
-            foreach (var o in offsets)
-                SpawnTowerBlock(Foundation, new Vector3(o.x, y0, o.y), 0f);
+            // 3x3 foundations on the map centre: 9x9 m footprint.
+            var cells = new List<Vector2>();
+            for (var ix = -1; ix <= 1; ix++)
+                for (var iz = -1; iz <= 1; iz++)
+                    cells.Add(new Vector2(ix * 3f, iz * 3f));
+            foreach (var c in cells)
+                SpawnTowerBlock(Foundation, new Vector3(c.x, y0, c.y), 0f);
 
-            // Three storeys: perimeter walls on levels 0..2, one doorway per level.
-            for (var level = 0; level < 3; level++)
+            // 15 storeys (levels 0..14): armoured perimeter walls. Top storey = windows + armoured bars.
+            // Ground-floor entrance: south side, middle segment.
+            for (var level = 0; level < 15; level++)
             {
                 var y = y0 + level * 3f;
                 for (var side = 0; side < 4; side++)
                 {
                     var sideRotation = Quaternion.Euler(0f, side * 90f, 0f);
-                    for (var segment = 0; segment < 2; segment++)
+                    var wallYaw = side * 90f + 90f; // block prefabs run along local Z; +90 turns the face onto the side line
+                    for (var segment = 0; segment < 3; segment++)
                     {
-                        var local = sideRotation * new Vector3((segment - 0.5f) * 3f, 0f, -3f);
-                        var doorway = segment == 0 && side == level % 4;
-                        var wallPrefab = doorway ? TowerDoorFrame : (level == 2 ? Window : Wall);
-                        SpawnTowerBlock(wallPrefab, new Vector3(local.x, y, local.z), side * 90f);
-                        if (doorway)
-                            SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f, level + 1);
+                        var local = sideRotation * new Vector3((segment - 1f) * 3f, 0f, -4.5f);
+                        var pos = new Vector3(local.x, y, local.z);
+                        if (level == 0 && side == 0 && segment == 1)
+                        {
+                            SpawnTowerBlock(TowerDoorFrame, pos, wallYaw);
+                            // the door's 'doorway' male socket sits at (0,1,0)/(90,90,0) - the same pose as wall.frame's
+                            // door-dressing female socket, so the door takes the frame's full transform (same yaw).
+                            SpawnTowerDoor(pos, wallYaw, 1);
+                        }
+                        else if (level == 14)
+                        {
+                            SpawnTowerBlock(Window, pos, wallYaw);
+                            SpawnWindowBars(pos + Vector3.up, wallYaw); // bars socket is 1 m below the window socket
+                        }
+                        else
+                            SpawnTowerBlock(Wall, pos, wallYaw);
                     }
                 }
             }
 
-            // Floors on levels 1 and 2 plus sealed roof on level 3; tile 3 stays open as the stair hole.
-            for (var level = 1; level <= 3; level++)
+            // Stair shafts (L-shaped stair 3x1 blocks, one 3x3 cell each):
+            //   levels 0-4   shaft A (3,3)   yaw 270 -> enter across the -X edge, top landing touches the -Z edge
+            //   levels 5-9   shaft B (-3,-3) yaw 90  -> enter across the +X edge, top landing touches the +Z edge
+            //   levels 10-13 shaft C (3,-3)  yaw 0   -> enter across the +Z edge, top landing touches the -X edge
+            var shaftA = new Vector2(3f, 3f);
+            var shaftB = new Vector2(-3f, -3f);
+            var shaftC = new Vector2(3f, -3f);
+            for (var level = 0; level <= 4; level++)
+                SpawnTowerBlock(TowerStairs, new Vector3(shaftA.x, y0 + level * 3f, shaftA.y), 270f);
+            for (var level = 5; level <= 9; level++)
+                SpawnTowerBlock(TowerStairs, new Vector3(shaftB.x, y0 + level * 3f, shaftB.y), 90f);
+            for (var level = 10; level <= 13; level++)
+                SpawnTowerBlock(TowerStairs, new Vector3(shaftC.x, y0 + level * 3f, shaftC.y), 0f);
+
+            // Floors: every cell except the live stair shaft (levels 1..13); levels 14-15 are solid (top floor + roof).
+            // Only the level where a stair arrives is left open (hole to step off the top landing into).
+            // Everywhere else the shaft cell gets a floor tile too - the stair stands on it (no void under the stairs).
+            for (var level = 1; level <= 15; level++)
             {
                 var y = y0 + level * 3f;
-                for (var i = 0; i < offsets.Length; i++)
+                foreach (var c in cells)
                 {
-                    if (level < 3 && i == 3)
-                        continue;
-                    SpawnTowerBlock(Floor, new Vector3(offsets[i].x, y, offsets[i].y), 0f);
+                    if (level >= 1 && level <= 5 && c == shaftA) continue;    // stair A stack + arrival hole at 5
+                    if (level >= 6 && level <= 10 && c == shaftB) continue;   // stair B stack (floor at its base, level 5)
+                    if (level >= 11 && level <= 14 && c == shaftC) continue;  // stair C stack (floor at its base, level 10)
+                    SpawnTowerBlock(Floor, new Vector3(c.x, y, c.y), 0f);
                 }
             }
 
-            // Stair blocks up the hole column for levels 0..2.
-            for (var level = 0; level < 3; level++)
-                SpawnTowerBlock(TowerStairs, new Vector3(offsets[3].x, y0 + level * 3f, offsets[3].y), 0f);
+            // Two internal stair doors: level 5 (gate into shaft B) and level 10 (gate into shaft C).
+            var y5 = y0 + 15f;
+            SpawnTowerBlock(TowerDoorFrame, new Vector3(0f, y5, -1.5f), 90f);   // partition along X
+            SpawnTowerDoor(new Vector3(0f, y5, -1.5f), 90f, 6);
+            SpawnTowerBlock(Wall, new Vector3(3f, y5, -1.5f), 90f);
+            SpawnTowerBlock(Wall, new Vector3(-3f, y5, -1.5f), 90f);  // closes the gap over stair shaft B
 
-            SpawnArmadaCache(new Vector3(0f, y0 + 6.2f, 0f));
+            var y10 = y0 + 30f;
+            SpawnTowerBlock(TowerDoorFrame, new Vector3(1.5f, y10, 0f), 0f);    // partition along Z
+            SpawnTowerDoor(new Vector3(1.5f, y10, 0f), 0f, 11);
+            SpawnTowerBlock(Wall, new Vector3(1.5f, y10, 3f), 0f);
+            SpawnTowerBlock(Wall, new Vector3(1.5f, y10, -3f), 0f);   // closes the gap over stair shaft C
+
+            // One static (always-lit) lantern per storey so the tower interior is not pitch dark.
+            // Wall torches: 4 per floor, one at the centre of each wall; none on the top floor (level 14).
+            for (var level = 0; level < 14; level++)
+            {
+                var ly = y0 + level * 3f + 1.6f;
+                if (level == 0)
+                    SpawnTowerLight(new Vector3(0f, y0 + 2.55f, -4.42f), 0f); // south = entrance lintel above the doorway
+                else
+                    SpawnTowerLight(new Vector3(0f, ly, -4.42f), 0f);
+                SpawnTowerLight(new Vector3(0f, ly, 4.42f), 180f);
+                SpawnTowerLight(new Vector3(4.42f, ly, 0f), 270f);
+                SpawnTowerLight(new Vector3(-4.42f, ly, 0f), 90f);
+            }
+
+            SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
             Puts($"Centre tower built: {_tower.Count} pieces.");
+        }
+
+        private void SpawnWindowBars(Vector3 position, float yaw)
+        {
+            var bars = GameManager.server.CreateEntity(WindowBars, position, Quaternion.Euler(0f, yaw, 0f));
+            if (bars == null)
+                return;
+            bars.enableSaving = false;
+            var sb = bars as StabilityEntity; // SimpleBuildingBlock : StabilityEntity -> 0 stability without support -> gibbed
+            if (sb != null) sb.grounded = true;
+            bars.Spawn();
+            _tower.Add(bars);
+            _towerBlocks.Add(bars); // indestructible, like the blocks
         }
 
         private void SpawnArmadaCache(Vector3 position)
@@ -589,7 +820,7 @@ namespace Oxide.Plugins
             entity.Spawn();
             if (block != null)
             {
-                block.SetGrade(BuildingGrade.Enum.Metal);
+                block.SetGrade(BuildingGrade.Enum.TopTier);
                 block.health = block.MaxHealth();
                 block.UpdateSkin();
                 _towerBlocks.Add(block);
@@ -597,16 +828,34 @@ namespace Oxide.Plugins
             _tower.Add(entity);
         }
 
+        private void SpawnTowerLight(Vector3 position, float yaw)
+        {
+            var light = GameManager.server.CreateEntity(TowerLight, position, Quaternion.Euler(0f, yaw, 0f));
+            if (light == null)
+                return;
+            light.enableSaving = false;
+            light.Spawn();
+            _tower.Add(light);
+        }
+
         private void SpawnTowerDoor(Vector3 position, float yaw, int floor)
         {
             var door = GameManager.server.CreateEntity(TowerDoor, position, Quaternion.Euler(0f, yaw, 0f)) as Door;
             if (door == null)
+            {
+                Puts($"tower door floor {floor}: CreateEntity returned null or not a Door");
                 return;
+            }
             door.enableSaving = false;
+            door.grounded = true; // plugin-spawned StabilityEntity has no support graph -> stability 0 -> Gib
             door.Spawn();
-            door.health = door.MaxHealth() * 3f;
-            door.SetLocked(true);
+            door.maxHealthOverride = door.MaxHealth() * 3f; // health setter clamps to MaxHealth()
+            door.health = door.MaxHealth();
+            door.SetFlag(BaseEntity.Flags.Locked, true); // Door.SetLocked() in this build always clears the flag
+            if (door.IsOpen()) door.SetOpen(false, true);
             door.SendNetworkUpdate();
+            var bnds = door.bounds;
+            Puts($"tower door floor {floor}: spawned hp={door.health:0}/{door.MaxHealth():0} open={door.IsOpen()} locked={door.IsLocked()} pos={door.transform.position.x:0.0},{door.transform.position.y:0.0},{door.transform.position.z:0.0} boundsSize={bnds.size.x:0.00},{bnds.size.y:0.00},{bnds.size.z:0.00} boundsCenter={bnds.center.x:0.00},{bnds.center.y:0.00},{bnds.center.z:0.00}");
             _tower.Add(door);
             _towerDoors[door] = floor;
         }

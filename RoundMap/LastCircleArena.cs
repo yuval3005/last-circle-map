@@ -426,6 +426,23 @@ namespace Oxide.Plugins
             arg.ReplyWith("sockets written");
         }
 
+        [ConsoleCommand("lastcircle.doorbreak")]
+        private void ConsoleDoorBreak(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var floor = 0;
+            if (arg.Args != null && arg.Args.Length > 0) int.TryParse(arg.Args[0].ToString(), out floor);
+            foreach (var kv in new List<KeyValuePair<BaseEntity, int>>(_towerDoors))
+            {
+                if (floor != 0 && kv.Value != floor) continue;
+                var d = kv.Key as BaseCombatEntity;
+                if (d == null || d.IsDestroyed) continue;
+                Puts($"doorbreak: killing floor {kv.Value} door at {d.transform.position.x:0.0},{d.transform.position.y:0.0},{d.transform.position.z:0.0}");
+                d.Die();
+            }
+            arg.ReplyWith("doorbreak done");
+        }
+
         [ConsoleCommand("lastcircle.doorclose")]
         private void ConsoleDoorClose(ConsoleSystem.Arg arg)
         {
@@ -519,7 +536,7 @@ namespace Oxide.Plugins
             if (door == null)
                 return;
             var p = door.transform.position;
-            if (p.magnitude < 20f)
+            if (new Vector2(p.x, p.z).magnitude < 20f) // horizontal only: p.magnitude includes y (~95) and never matched
                 Puts($"tower-area door KILLED: {door.ShortPrefabName} pos={p.x:0.0},{p.y:0.0},{p.z:0.0} isInTowerDoors={_towerDoors.ContainsKey(door)}");
         }
 

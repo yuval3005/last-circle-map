@@ -801,7 +801,7 @@ namespace Oxide.Plugins
             return count;
         }
 
-        private void OnLastCircleAnnounce(string text)
+        private void LastCircleAnnounce(string text) // Interface.CallHook("LastCircleAnnounce") matches the method name exactly
         {
             Announce(text);
         }
