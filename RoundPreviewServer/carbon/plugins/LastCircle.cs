@@ -28,6 +28,7 @@ namespace Oxide.Plugins
         private Timer _fireRingTimer;
         private Timer _zoneStateTimer;
         private Timer _hudTimer;
+        private Timer _vignetteTimer;
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, PvpState> _pvpState = new Dictionary<ulong, PvpState>();
         private const string HudName = "LastCircle.Hud";
@@ -72,6 +73,7 @@ namespace Oxide.Plugins
             public float PvpVignetteOpacity = 0.8f;
             public float PvpVignetteHoldSeconds = 3f;
             public float PvpVignetteFadeSeconds = 0.75f;
+            public float PvpSafeVignetteStrength = 0.5f;
             public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
             public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=1";
             public bool ZoneSphereEnabled = false;
@@ -148,6 +150,7 @@ namespace Oxide.Plugins
             }
             _zoneStateTimer = timer.Every(0.25f, UpdatePvpState);
             _hudTimer = timer.Every(1f, RefreshHud);
+            _vignetteTimer = timer.Every(0.033f, TickVignetteFade);
             if (_config.ZoneSphereEnabled)
                 Puts("PvP zone sphere enabled.");
             UpdatePhase();
@@ -166,6 +169,8 @@ namespace Oxide.Plugins
                 _zoneStateTimer.Destroy();
             if (_hudTimer != null)
                 _hudTimer.Destroy();
+            if (_vignetteTimer != null)
+                _vignetteTimer.Destroy();
             if (_zoneSphere != null && !_zoneSphere.IsDestroyed)
                 _zoneSphere.Kill();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
@@ -213,6 +218,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("PvpVignetteHoldSeconds cannot be negative.");
             if (_config.PvpVignetteFadeSeconds <= 0f)
                 throw new InvalidOperationException("PvpVignetteFadeSeconds must be positive.");
+            if (_config.PvpSafeVignetteStrength < 0f || _config.PvpSafeVignetteStrength > 1f)
+                throw new InvalidOperationException("PvpSafeVignetteStrength must be between 0 and 1.");
             if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
             if (_config.PvpGraceSeconds < 0f)
@@ -593,7 +600,18 @@ namespace Oxide.Plugins
                     state.SafeVignetteOffAt = DateTime.MinValue;
                     state.TealTarget = 0f;
                 }
-                ApplyVignetteFade(state, player, 0.25f);
+            }
+        }
+
+        private void TickVignetteFade()
+        {
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || player.IsNpc || !player.IsConnected)
+                    continue;
+                PvpState state;
+                if (_pvpState.TryGetValue(player.userID, out state))
+                    ApplyVignetteFade(state, player, 0.033f);
             }
         }
 
@@ -664,7 +682,7 @@ namespace Oxide.Plugins
         {
             if (!_config.PvpVignetteEnabled || string.IsNullOrWhiteSpace(_config.PvpSafeVignetteUrl))
                 return;
-            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength);
+            var alpha = Mathf.Clamp01(_config.PvpVignetteOpacity) * Mathf.Clamp01(strength) * Mathf.Clamp01(_config.PvpSafeVignetteStrength);
             var ui = new CuiElementContainer();
             ui.Add(new CuiElement
             {
