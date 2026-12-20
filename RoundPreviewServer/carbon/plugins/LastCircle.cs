@@ -594,7 +594,7 @@ namespace Oxide.Plugins
                 Update = true,
                 Components =
                 {
-                    new CuiRawImageComponent { Color = "1 1 1 " + alpha.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) }
+                    new CuiRawImageComponent { Color = "1 1 1 " + alpha.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), BlocksRaycast = false }
                 }
             });
             CuiHelper.AddUi(player, ui);
@@ -612,7 +612,7 @@ namespace Oxide.Plugins
                 Parent = "Overlay",
                 Components =
                 {
-                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 0" },
+                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 0", BlocksRaycast = false },
                     new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
                 }
             });
@@ -627,7 +627,7 @@ namespace Oxide.Plugins
             var ui = new CuiElementContainer();
             ui.Add(new CuiPanel
             {
-                Image = { Color = "0.05 0.05 0.05 0.8" },
+                Image = { Color = "0.05 0.05 0.05 0.8", BlocksRaycast = false },
                 RectTransform = { AnchorMin = "0.015 0.78", AnchorMax = "0.24 0.94" }
             }, "Hud", HudName);
             var time = TimeSpan.FromSeconds(Math.Max(0, phase.SecondsToChange));
@@ -648,7 +648,7 @@ namespace Oxide.Plugins
             }
             ui.Add(new CuiLabel
             {
-                Text = { Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
+                Text = { BlocksRaycast = false, Text = $"<color=#ffbd59>LAST CIRCLE</color>  |  DAY {phase.Day} {(phase.IsNight ? "NIGHT" : "DAY")}\nPvP zone: {phase.Radius:0}m  |  <color=#ffbd59>{phase.Movement}</color>\n<color=#9ed8ff>{countdown}</color>\n{location}\n<color=#c7c7c7>/lastcircle hud to hide</color>", FontSize = 12, Align = TextAnchor.MiddleLeft, Color = "1 1 1 1" },
                 RectTransform = { AnchorMin = "0.04 0.04", AnchorMax = "0.98 0.96" }
             }, HudName);
             CuiHelper.AddUi(player, ui);
