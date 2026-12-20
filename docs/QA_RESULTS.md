@@ -55,7 +55,7 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | --- | --- | --- | --- | --- |
 | D1 | `LET THE GAMES BEGIN` on `lastcircle.reset confirm` | PASS | `banner shown to Snipe: LET THE GAMES BEGIN` 20:50:30; `Last Circle reset to Day 1 and saved…` | Chat/reset observed, HUD `DAY 1 DAY` after reset (now8.png) |
 | D2 | Phase-change banner `DAY N [NIGHT] — PVP RADIUS Xm — N INSIDE` | PASS | `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 07:47:49; `Skipped to: Day 1 night…` | 05-banner-day1.jpg, 07-phase-night.jpg: HUD `DAY 1 NIGHT`, chat line |
-| D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | NOT RUN | — | — |
+| D3 | 30 s shrink warning `THE CIRCLE IS ABOUT TO GROW` | PASS | Dump 21:07:36 `next phase in 17s`; `banner shown to Snipe: THE CIRCLE IS ABOUT TO GROW` 21:07:27; then boundary → `banner shown to Snipe: DAY 1 NIGHT — PVP RADIUS 840m — 1 INSIDE` 21:07:57 (clock set to 40 s before the boundary via `carbon/data/LastCircle.json`) | Chat line same text (client) |
 | D4 | First entry: `<NAME> IS THE FIRST TO ENTER THE PVP ZONE` | PASS | `banner shown to Snipe: Snipe IS THE FIRST TO ENTER THE PVP ZONE` 07:46:21 | Chat line visible in 02-grace.jpg |
 | D5 | First blood (needs 2 players) | NOT RUN | `lastcircle.test kill` requires two different online players | — |
 | D6 | 5/10 kill streak banners (needs 2 players) | NOT RUN | — | — |
@@ -65,7 +65,7 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | D10 | Tower door destroyed | NOT RUN | — | — |
 | D11 | Armada claimed | NOT RUN | — | — |
 | D12 | Winner declared | NOT RUN | — | — |
-| D13 | `AnnouncementsEnabled=false` silences everything | NOT RUN | — | — |
+| D13 | `AnnouncementsEnabled=false` silences everything | PASS | Config off + reload: no `banner shown…` line on phase announce; `lastcircle.test announce MUTED TEST` → only `Announced.` reply, no banner line 21:06:51 | Screenshot now21 — no banner/chat. Restored true + reload → banner logged again 21:06:58 |
 
 **Banner regression fixed during this pass**: banner was invisible parented to `Hud` → moved to `Overlay`;
 an older banner's 3.2 s hide timer could kill a newer banner → per-player sequence guard +
