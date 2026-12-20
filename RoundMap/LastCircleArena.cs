@@ -405,6 +405,38 @@ namespace Oxide.Plugins
             return null;
         }
 
+        [ConsoleCommand("lastcircle.lootnear")]
+        private void ConsoleLootNear(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            var found = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                var lc = ent as LootContainer;
+                if (lc == null || lc.IsDestroyed) continue;
+                var p = lc.transform.position;
+                if (p.x * p.x + p.z * p.z > 2500f) continue;
+                var inv = lc.inventory;
+                var items = new List<string>();
+                if (inv != null)
+                    foreach (var it in inv.itemList) items.Add($"{it.info.shortname} x{it.amount}");
+                Puts($"lootnear: {lc.ShortPrefabName} at ({p.x:0.0},{p.y:0.00},{p.z:0.0}) items={inv?.itemList.Count ?? -1} [{string.Join(", ", items)}]");
+                found++;
+            }
+            Puts($"lootnear: {found} loot containers within 50 m of centre");
+            var top = 0;
+            foreach (var ent in BaseNetworkable.serverEntities)
+            {
+                if (ent == null) continue;
+                var p = ent.transform.position;
+                if (p.y < 135f || p.x * p.x + p.z * p.z > 20f) continue;
+                Puts($"topnear: {ent.GetType().Name} {ent.ShortPrefabName} at ({p.x:0.0},{p.y:0.00},{p.z:0.0})");
+                top++;
+            }
+            Puts($"topnear: {top} entities on the top floor");
+            arg.ReplyWith("lootnear written");
+        }
+
         [ConsoleCommand("lastcircle.armada")]
         private void ConsoleArmada(ConsoleSystem.Arg arg)
         {
@@ -1041,6 +1073,8 @@ namespace Oxide.Plugins
             }
             crate.enableSaving = false;
             crate.initialLootSpawn = false;
+            crate.minSecondsBetweenRefresh = 0f; // one-shot: no vanilla re-roll after it is emptied
+            crate.maxSecondsBetweenRefresh = 0f;
             crate.Spawn();
             var inventory = crate.inventory;
             if (inventory == null)
