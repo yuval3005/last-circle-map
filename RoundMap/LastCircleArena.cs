@@ -32,6 +32,7 @@ namespace Oxide.Plugins
         private static readonly string[] BushPrefabs = { Willow, Spicebush, SmallWillow, SmallSpicebush };
         private readonly HashSet<BaseEntity> _scenery = new HashSet<BaseEntity>();
         private readonly List<BaseEntity> _tower = new List<BaseEntity>();
+        private readonly HashSet<BaseEntity> _towerBlocks = new HashSet<BaseEntity>();
         private readonly Dictionary<int, BaseEntity> _crates = new Dictionary<int, BaseEntity>();
         private Timer _refreshTimer;
         private NativeTownData _nativeTown;
@@ -358,7 +359,16 @@ namespace Oxide.Plugins
 
         private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
         {
+            // Tower walls/floors/roof and its Armada crate are indestructible; the doors are not
+            // in _towerBlocks, so they remain the only way in.
+            if (_towerBlocks.Contains(entity))
+                return true;
             return _scenery.Contains(entity) ? (object)true : null;
+        }
+
+        private object OnBuildingBlockDemolish(BuildingBlock block, BasePlayer player)
+        {
+            return block != null && _towerBlocks.Contains(block) ? (object)true : null;
         }
 
         private void RefreshCrates()
@@ -484,7 +494,8 @@ namespace Oxide.Plugins
                     {
                         var local = sideRotation * new Vector3((segment - 0.5f) * 3f, 0f, -3f);
                         var doorway = segment == 0 && side == level % 4;
-                        SpawnTowerBlock(doorway ? TowerDoorFrame : Wall, new Vector3(local.x, y, local.z), side * 90f);
+                        var wallPrefab = doorway ? TowerDoorFrame : (level == 2 ? Window : Wall);
+                        SpawnTowerBlock(wallPrefab, new Vector3(local.x, y, local.z), side * 90f);
                         if (doorway)
                             SpawnTowerDoor(new Vector3(local.x, y, local.z), side * 90f);
                     }
@@ -535,6 +546,7 @@ namespace Oxide.Plugins
             AddItem(inventory, "heavy.plate.pants", 1);
             AddItem(inventory, "syringe.medical", 2);
             _tower.Add(crate);
+            _towerBlocks.Add(crate);
         }
 
         private void SpawnTowerBlock(string prefab, Vector3 position, float yaw)
@@ -552,6 +564,7 @@ namespace Oxide.Plugins
                 block.SetGrade(BuildingGrade.Enum.Metal);
                 block.health = block.MaxHealth();
                 block.UpdateSkin();
+                _towerBlocks.Add(block);
             }
             _tower.Add(entity);
         }
@@ -585,6 +598,7 @@ namespace Oxide.Plugins
                 if (entity != null && !entity.IsDestroyed)
                     entity.Kill();
             _tower.Clear();
+            _towerBlocks.Clear();
         }
     }
 }
