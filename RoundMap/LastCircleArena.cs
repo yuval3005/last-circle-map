@@ -426,6 +426,28 @@ namespace Oxide.Plugins
             arg.ReplyWith("sockets written");
         }
 
+        [ConsoleCommand("lastcircle.lighttest")]
+        private void ConsoleLightTest(ConsoleSystem.Arg arg)
+        {
+            if (arg.Player() != null) { arg.ReplyWith("Server console only."); return; }
+            float x = 30f, z = 30f, yaw = 0f;
+            if (arg.Args != null && arg.Args.Length >= 3)
+            {
+                float.TryParse(arg.Args[0].ToString(), out x);
+                float.TryParse(arg.Args[1].ToString(), out z);
+                float.TryParse(arg.Args[2].ToString(), out yaw);
+            }
+            var pos = new Vector3(x, TerrainMeta.HeightMap.GetHeight(new Vector3(x, 0f, z)) + 1.2f, z);
+            var ent = GameManager.server.CreateEntity("assets/prefabs/deployable/search light/searchlight.deployed.prefab", pos, Quaternion.Euler(0f, yaw, 0f));
+            if (ent == null) { arg.ReplyWith("create failed"); return; }
+            ent.enableSaving = false;
+            ent.Spawn();
+            ent.SetFlag(BaseEntity.Flags.On, true);
+            ent.SendNetworkUpdate();
+            Puts($"lighttest searchlight spawned at {x},{z} yaw={yaw} on={ent.HasFlag(BaseEntity.Flags.On)} type={ent.GetType().Name}");
+            arg.ReplyWith("lighttest spawned");
+        }
+
         [ConsoleCommand("lastcircle.doorbreak")]
         private void ConsoleDoorBreak(ConsoleSystem.Arg arg)
         {

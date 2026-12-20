@@ -22,13 +22,14 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     // Anchor buildings: one per sector, sector centre = street angle + 30 deg.
     private static readonly (uint Id, float Clearance)[] AnchorTypes =
     {
-        (3180631340u, 60f), // apartment_complex_b_large
+        (3257319375u, 50f), // radtown_small_3
         (891304283u, 35f),  // warehouse
         (4255620866u, 45f), // supermarket_1
-        (973576591u, 50f),  // gas_station_1
-        (2302355126u, 45f), // apartment_complex_b_small
-        (2302355126u, 45f)  // apartment_complex_b_small
+        (2200048243u, 45f), // junkyard_1
+        (610633799u, 25f),  // lighthouse
+        (2250041975u, 30f)  // stables_a
     };
+    private const uint SpotlightPrefab = 2203649450u; // plight.spotlight.on.warm (always-on content light)
     private static readonly (uint Id, float Clearance)[] CabinTypes =
     {
         (3493941804u, 6f), (3406993485u, 6f), (2406720825u, 7f),
@@ -66,6 +67,7 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         BuildCrates();
         BuildCover();
         BuildBushes();
+        BuildPlazaDefence();
         Validate();
     }
 
@@ -159,7 +161,8 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         var items = new List<(TownPoint Point, float Rotation, uint BuildingId)>();
         var counts = new Dictionary<uint, int>
         {
-            { 3180631340u, 4 }, { 891304283u, 4 }, { 4255620866u, 6 }, { 973576591u, 4 }, { 2302355126u, 3 }
+            { 3257319375u, 4 }, { 891304283u, 4 }, { 4255620866u, 6 }, { 2200048243u, 4 },
+            { 610633799u, 3 }, { 2250041975u, 3 }
         };
         foreach (var building in Buildings)
         {
@@ -322,7 +325,8 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     {
         if (Buildings.Count != 24 || Crates.Count != 48 || CrateRotations.Count != 48 || CrateBuildingIds.Count != 48)
             throw new InvalidOperationException("V4 layout count mismatch.");
-        if (Props.Count(prop => prop.Category == "Decor") != 300 || Props.Count(prop => prop.Category == "Bush") != 450)
+        if (Props.Count(prop => prop.Category == "Decor") != 300 || Props.Count(prop => prop.Category == "Bush") != 450 ||
+            Props.Count(prop => prop.Category == "Spotlight") != 6 || Props.Count(prop => prop.Category == "PlazaClutter") != 80)
             throw new InvalidOperationException("V4 cover or bush count mismatch.");
         foreach (var building in Buildings)
         {
@@ -364,6 +368,52 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         File.WriteAllText(path, json);
     }
 
+    private static IEnumerable<TownPoint> GroundRing(float radius)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            double a = i * Math.PI / 4;
+            yield return new TownPoint((float)(radius * Math.Cos(a)), 0f, (float)(radius * Math.Sin(a)));
+        }
+    }
+
+    /// <summary>Spotlights on the plaza rim + a dense ring of cover/bushes inside the plaza (fighting zone).</summary>
+    private void BuildPlazaDefence()
+    {
+        for (int k = 0; k < 6; k++)
+        {
+            double angle = (30 + 60 * k) * Math.PI / 180;
+            float x = (float)(47.5 * Math.Cos(angle)), z = (float)(47.5 * Math.Sin(angle));
+            Props.Add(new TownPrefab(SpotlightPrefab, "Spotlight", x, z, 30f + 60f * k + 180f, 1.5f));
+        }
+        var random = new Random(51521);
+        int placedClutter = 0, guard = 0;
+        while (placedClutter < 80 && guard++ < 500000)
+        {
+            double angle = random.NextDouble() * Math.PI * 2;
+            double radius = 9 + random.NextDouble() * 31;
+            float x = (float)(radius * Math.Cos(angle)), z = (float)(radius * Math.Sin(angle));
+            (uint Id, float Clearance) type = placedClutter % 3 == 0
+                ? (BushIds[placedClutter % BushIds.Length], 1.5f)
+                : CoverTypes[placedClutter % CoverTypes.Length];
+            if (radius < 9 + type.Clearance)
+                continue;
+            if (Crates.Any(c => DistanceSquared(x, z, c.x, c.z) < (type.Clearance + 3f) * (type.Clearance + 3f)))
+                continue;
+            bool clash = false;
+            foreach (var prop in Props)
+                if (DistanceSquared(x, z, prop.X, prop.Z) <
+                    (type.Clearance + prop.Clearance + 0.5f) * (type.Clearance + prop.Clearance + 0.5f))
+                { clash = true; break; }
+            if (clash)
+                continue;
+            Props.Add(new TownPrefab(type.Id, "PlazaClutter", x, z, (float)(random.NextDouble() * 360.0), type.Clearance));
+            placedClutter++;
+        }
+        if (placedClutter != 80)
+            throw new InvalidOperationException($"Could not place 80 V4 plaza clutter props (got {placedClutter}).");
+    }
+
     private static float NormalizeDegrees(float degrees)
     {
         degrees %= 360f;
@@ -377,6 +427,14 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     {
         switch (id)
         {
+            case 3257319375: // radtown_small_3: 8 ground points on a 40 m ring inside the plot
+                return GroundRing(40f);
+            case 2200048243: // junkyard_1
+                return GroundRing(36f);
+            case 610633799: // lighthouse
+                return GroundRing(20f);
+            case 2250041975: // stables_a
+                return GroundRing(24f);
             case 973576591:
                 return new TownPoint[] { new(-11.375f, 3.301f, 23.943f), new(-20.087f, 3.25f, 18.945f),
                     new(-11.364f, 4.315f, -8.108f), new(2.475f, 9.26f, 0.34f), new(18.727f, 3.25f, 24.772f) };
