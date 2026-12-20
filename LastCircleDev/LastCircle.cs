@@ -978,6 +978,16 @@ namespace Oxide.Plugins
             }
         }
 
+        private void AnnounceTo(BasePlayer player, string text, string color = "#ffbd59", string sound = "assets/bundled/prefabs/fx/invite_notice.prefab")
+        {
+            if (!_config.AnnouncementsEnabled || player == null || !player.IsConnected)
+                return;
+            player.ChatMessage($"<color={color}>{text}</color>");
+            ShowBanner(player, text, color);
+            if (!string.IsNullOrEmpty(sound) && _config.PvpSoundEnabled)
+                PlaySoundTo(player, sound);
+        }
+
         private void ShowBanner(BasePlayer player, string text, string color)
         {
             CuiHelper.DestroyUi(player, BannerName);
@@ -1304,6 +1314,8 @@ namespace Oxide.Plugins
                 _multiKills[killer.userID] = multi;
                 if (multi >= 4)
                     Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
+                else if (multi >= 2)
+                    AnnounceTo(killer, MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
             }
             var team = GetTeam(player);
             if (team.RespawnsDisabled)
