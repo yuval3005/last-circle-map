@@ -29,6 +29,7 @@ namespace Oxide.Plugins
         private Timer _zoneStateTimer;
         private SphereEntity _zoneSphere;
         private readonly Dictionary<ulong, bool> _pvpState = new Dictionary<ulong, bool>();
+        private readonly HashSet<ulong> _vignettePending = new HashSet<ulong>();
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
         private const string VignetteName = "LastCircle.Vignette";
@@ -63,7 +64,8 @@ namespace Oxide.Plugins
             public float FireRingScale = 8f;
             public bool PvpToastEnabled = true;
             public bool PvpVignetteEnabled = true;
-            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png";
+            public float PvpVignetteOpacity = 0.8f;
+            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=3";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
@@ -142,6 +144,7 @@ namespace Oxide.Plugins
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
                 _zoneMarker.Kill();
             _pvpState.Clear();
+            _vignettePending.Clear();
             foreach (var player in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(player, HudName);
@@ -179,6 +182,8 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("Fire ring spacing, interval and scale must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
             if (_config.PvpVignetteEnabled && string.IsNullOrWhiteSpace(_config.PvpVignetteUrl))
                 throw new InvalidOperationException("PvpVignetteEnabled requires a PvpVignetteUrl image.");
+            if (_config.PvpVignetteOpacity < 0f || _config.PvpVignetteOpacity > 1f)
+                throw new InvalidOperationException("PvpVignetteOpacity must be between 0 and 1.");
             if (_config.ZoneSphereEnabled && string.IsNullOrWhiteSpace(_config.ZoneSpherePrefab))
                 throw new InvalidOperationException("ZoneSphereEnabled requires a ZoneSpherePrefab prefab path.");
         }
@@ -453,8 +458,16 @@ namespace Oxide.Plugins
                 bool previous;
                 if (!_pvpState.TryGetValue(player.userID, out previous))
                 {
+                    // First sight: create the vignette element at alpha 0 so the image downloads
+                    // unseen; the real state is applied one tick later.
                     _pvpState[player.userID] = inside;
-                    SetVignette(player, inside);
+                    _vignettePending.Add(player.userID);
+                    SetVignette(player, false);
+                    continue;
+                }
+                if (_vignettePending.Remove(player.userID))
+                {
+                    SetVignette(player, previous);
                     continue;
                 }
                 if (previous == inside)
@@ -474,9 +487,10 @@ namespace Oxide.Plugins
 
         private void SetVignette(BasePlayer player, bool show)
         {
-            CuiHelper.DestroyUi(player, VignetteName);
-            if (!show || !_config.PvpVignetteEnabled || string.IsNullOrEmpty(_config.PvpVignetteUrl))
+            if (!_config.PvpVignetteEnabled || string.IsNullOrEmpty(_config.PvpVignetteUrl))
                 return;
+            CuiHelper.DestroyUi(player, VignetteName);
+            var alpha = show ? Mathf.Clamp01(_config.PvpVignetteOpacity) : 0f;
             var ui = new CuiElementContainer();
             ui.Add(new CuiElement
             {
@@ -484,7 +498,7 @@ namespace Oxide.Plugins
                 Parent = "Overlay",
                 Components =
                 {
-                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 1" },
+                    new CuiRawImageComponent { Url = _config.PvpVignetteUrl, Color = "1 1 1 " + alpha.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) },
                     new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
                 }
             });
