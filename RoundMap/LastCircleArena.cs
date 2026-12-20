@@ -1014,6 +1014,7 @@ namespace Oxide.Plugins
                 }
                 _tower.Add(sam);
                 _towerFurniture.Add(sam);
+                _towerBlocks.Add(sam); // indestructible: OnEntityTakeDamage blocks damage for _towerBlocks
             }
         }
 
