@@ -27,34 +27,34 @@ Tier by index (set in `LastCircleArena.RefreshCrates` / `FillSupplies`):
 | 5 | plaza | -0.0, -38.0 | 38 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
 | 6 | desert_military_base_a | -0.0, 72.0 | 72 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
 | 7 | desert_military_base_d | 0.0, -72.0 | 72 | elite | vanilla crate_elite loot | hot-zone elite — the best loot sits in the middle where the fight is; this is the reward for pushing/first in |
-| 8 | desert_military_base_b | -59.6, 42.8 | 73 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 9 | desert_military_base_b | -72.6, 25.8 | 77 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 10 | desert_military_base_a | 19.8, 80.2 | 83 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 11 | desert_military_base_d | -19.8, -80.2 | 83 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 12 | apartment_complex_b_small | 79.5, -38.5 | 88 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 13 | desert_military_base_b | -93.8, 23.0 | 97 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 14 | apartment_complex_b_small | 91.6, -36.4 | 99 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 15 | desert_military_base_d | -28.0, -100.0 | 104 | weapon | pistol.semiauto + 32 ammo / shotgun.pump + 12 ammo (alternating); scrap 25 | inner-ring weapon cache — first real firepower after spawn; close enough to contest, far enough to require a move |
-| 16 | desert_military_base_a | 28.0, 100.0 | 104 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 17 | desert_military_base_c | -79.6, -76.1 | 110 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 18 | desert_military_base_c | -110.0, -36.5 | 116 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 19 | desert_military_base_b | -110.9, 36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 20 | desert_military_base_d | -19.8, -119.8 | 121 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 21 | desert_military_base_a | 19.8, 119.8 | 121 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 22 | apartment_complex_b_large | 101.4, 69.2 | 123 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 23 | desert_military_base_c | -100.1, -73.4 | 124 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 | mid-ring medical cache — keeps a squad alive while rotating with the circle |
-| 24 | desert_military_base_c | -112.7, -57.0 | 126 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 25 | apartment_complex_b_large | 131.3, -14.0 | 132 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 26 | apartment_complex_b_small | 114.5, -87.4 | 144 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 27 | cabin_d | -142.0, -45.4 | 149 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 28 | cabin_a | 148.5, 23.8 | 150 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 29 | cabin_a | -110.9, 109.7 | 156 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 30 | apartment_complex_b_large | 156.0, 6.0 | 156 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
-| 31 | cabin_d | 110.2, -111.1 | 156 | food | can.beans x2, chocolate x2, granolabar x2, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 32 | cabin_a | -32.7, -155.1 | 159 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 33 | cabin_d | 31.8, 156.5 | 160 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 34 | apartment_complex_b_large | 146.3, 84.0 | 169 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
-| 35 | apartment_complex_b_small | 137.5, -98.3 | 169 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 8 | desert_military_base_b | -59.6, 42.8 | 73 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 9 | desert_military_base_b | 59.6, -42.8 | 73 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 10 | desert_military_base_b | 72.6, -25.8 | 77 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 11 | desert_military_base_b | -72.6, 25.8 | 77 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 12 | desert_military_base_a | 19.8, 80.2 | 83 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 13 | desert_military_base_d | -19.8, -80.2 | 83 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 14 | desert_military_base_b | -93.8, 23.0 | 97 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 15 | desert_military_base_b | 93.8, -23.0 | 97 | weapon | smg.uzi + 48 ammo / shotgun.pump + 24 / rifle.bolt + 20 / revolver.hc + 24 (cycling), bandage x2, scrap 25 | inner-ring weapon cache — a real gun + enough ammo to fight for the next crate; close enough to contest, far enough to require a move |
+| 16 | desert_military_base_a | 28.0, 100.0 | 104 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 17 | desert_military_base_d | -28.0, -100.0 | 104 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 18 | desert_military_base_c | -79.6, -76.1 | 110 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 19 | desert_military_base_a | 79.4, 77.0 | 111 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 20 | desert_military_base_c | -110.0, -36.5 | 116 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 21 | desert_military_base_a | 110.9, 36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 22 | desert_military_base_b | -110.9, 36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 23 | desert_military_base_b | 110.9, -36.0 | 117 | medical | syringe.medical x2, bandage x3, cloth 30, scrap 10 (+ largemedkit x1 on even indices) | mid-ring medical cache — keeps a squad alive while rotating with the circle |
+| 24 | desert_military_base_d | -19.8, -119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 25 | desert_military_base_a | 19.8, 119.8 | 121 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 26 | desert_military_base_c | -100.1, -73.4 | 124 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 27 | desert_military_base_a | 100.6, 74.2 | 125 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 28 | desert_military_base_c | -112.7, -57.0 | 126 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 29 | desert_military_base_a | 113.6, 57.2 | 127 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | outer-ring supply cache — sustains a long rotation / long night away from base |
+| 30 | cabin_d | -142.0, -45.4 | 149 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 31 | cabin_a | 143.6, 45.5 | 151 | food | can.beans x2, chocolate x2, granolabar x2, water x1, scrap 5 | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 32 | cabin_a | -110.9, 109.7 | 156 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 33 | cabin_d | 110.2, -111.1 | 156 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 34 | cabin_a | -32.7, -155.1 | 159 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
+| 35 | cabin_d | 31.8, 156.5 | 160 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 36 | cabin_e | 171.7, -57.6 | 181 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 37 | cabin_b | -173.0, 56.6 | 182 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
 | 38 | cabin_e | -129.7, -128.9 | 183 | basic | vanilla crate_normal_2 loot | cabin starter crate — safe-ish first loot in the spawn band (r 148-223 m) |
@@ -74,7 +74,7 @@ Notes:
   fight, not a chore.
 - Indices 6–7 are the nearest anchor crates — desert_military_base_a (r 72 m) and desert_military_base_d (r 72 m):
   the first monuments you reach walking in from the spawn band; a race for the first elite.
-- Every anchor building holds 4 crates (desert_military_base_a–d, apartment_complex_b_large, apartment_complex_b_small) — 24 anchor crates in all.
+- Every anchor building holds 4 crates (six desert military bases: a, a, b, c, d, b — one per sector) — 24 anchor crates in all.
 - Every portacabin holds exactly 1 basic crate — 18 starter crates in the spawn band (r 148–223 m).
 - Crates are spawned by `LastCircleArena` on server init, are `enableSaving=false`, and respawn on
   the same positions after a plugin reload. Crates 8–31 have their vanilla refresh disabled so the

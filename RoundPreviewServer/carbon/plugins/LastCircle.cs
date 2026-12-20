@@ -1488,6 +1488,13 @@ namespace Oxide.Plugins
                 }
                 return;
             }
+            var scientist = entity as ScientistNPC;
+            if (scientist != null)
+            {
+                Dbg("scientist killed: pure PVP zone");
+                NextTick(() => { if (scientist != null && !scientist.IsDestroyed) scientist.Kill(); });
+                return;
+            }
             if (_config.VehicleSpawnUnlockDay <= 0)
                 return;
             if (entity is Minicopter || entity is ScrapTransportHelicopter || entity is AttackHelicopter || entity is HotAirBalloon)

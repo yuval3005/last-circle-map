@@ -24,12 +24,12 @@ internal sealed class WarzoneV4Layout : IArenaLayout
     // (lastcircle.monumentbounds): prefab pivot is not at the base for every monument.
     private static readonly (uint Id, float Clearance, float YOffset)[] AnchorTypes =
     {
-        (3180631340u, 50f, 0f),     // apartment_complex_b_large — living quarters
-        (3965959566u, 35f, -0.01f), // desert_military_base_a — military base
+        (3965959566u, 35f, -0.01f), // desert_military_base_a
+        (3965959566u, 35f, -0.01f), // desert_military_base_a (2nd)
         (2778438472u, 35f, -0.01f), // desert_military_base_b
-        (2940558852u, 35f, -0.01f), // desert_military_base_c
-        (63296637u, 35f, -0.01f),   // desert_military_base_d
-        (2302355126u, 40f, 0f)      // apartment_complex_b_small — living quarters
+        (2940558852u, 35f, -0.01f), // desert_military_base_c (ring r27 - concrete pile)
+        (63296637u,   35f, -0.01f), // desert_military_base_d
+        (2778438472u, 35f, -0.01f)  // desert_military_base_b (2nd)
     };
     private const uint SpotlightPrefab = 2505683696u; // searchlight_static (always-on search light aimed at the tower)
     private const uint StreetlightPrefab = 263877350u; // plight.streetlight.on
@@ -174,8 +174,7 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         var items = new List<(TownPoint Point, float Rotation, uint BuildingId)>();
         var counts = new Dictionary<uint, int>
         {
-            { 3180631340u, 4 }, { 3965959566u, 4 }, { 2778438472u, 4 },
-            { 2940558852u, 4 }, { 63296637u, 4 }, { 2302355126u, 4 }
+            { 3965959566u, 4 }, { 2778438472u, 4 }, { 2940558852u, 4 }, { 63296637u, 4 }
         };
         foreach (var building in Buildings)
         {
@@ -429,7 +428,7 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         {
             double angle = (30 + 60 * k) * Math.PI / 180;
             float x = (float)(47.5 * Math.Cos(angle)), z = (float)(47.5 * Math.Sin(angle));
-            Props.Add(new TownPrefab(SpotlightPrefab, "Spotlight", x, z, 30f + 60f * k + 180f, 1.5f));
+            Props.Add(new TownPrefab(SpotlightPrefab, "Spotlight", x, z, NormalizeDegrees(270f - (30f + 60f * k)), 1.5f));
         }
         var random = new Random(51521);
         int placedClutter = 0, guard = 0;

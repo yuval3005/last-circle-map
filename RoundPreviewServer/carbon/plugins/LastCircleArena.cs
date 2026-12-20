@@ -877,8 +877,12 @@ namespace Oxide.Plugins
             inventory.capacity = Math.Max(inventory.capacity, 6);
             if (index < 16)
             {
-                AddItem(inventory, index % 2 == 0 ? "pistol.semiauto" : "shotgun.pump", 1);
-                AddItem(inventory, index % 2 == 0 ? "ammo.pistol" : "ammo.shotgun", index % 2 == 0 ? 32 : 12);
+                var v = index % 4;
+                if (v == 0) { AddItem(inventory, "smg.uzi", 1); AddItem(inventory, "ammo.pistol", 48); }
+                else if (v == 1) { AddItem(inventory, "shotgun.pump", 1); AddItem(inventory, "ammo.shotgun", 24); }
+                else if (v == 2) { AddItem(inventory, "rifle.bolt", 1); AddItem(inventory, "ammo.rifle", 20); }
+                else { AddItem(inventory, "revolver.hc", 1); AddItem(inventory, "ammo.pistol", 24); }
+                AddItem(inventory, "bandage", 2);
                 AddItem(inventory, "scrap", 25);
             }
             else if (index < 24)
@@ -887,12 +891,14 @@ namespace Oxide.Plugins
                 AddItem(inventory, "bandage", 3);
                 AddItem(inventory, "cloth", 30);
                 AddItem(inventory, "scrap", 10);
+                if (index % 2 == 0) AddItem(inventory, "largemedkit", 1);
             }
             else
             {
                 AddItem(inventory, "can.beans", 2);
                 AddItem(inventory, "chocolate", 2);
                 AddItem(inventory, "granolabar", 2);
+                AddItem(inventory, "water", 1);
                 AddItem(inventory, "scrap", 5);
             }
         }
