@@ -27,10 +27,10 @@
   "PvpSoundEnabled": true,
   "PvpSoundEffect": "assets/bundled/prefabs/fx/invite_notice.prefab",
   "PvpGraceSeconds": 10.0,
-  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=4",
+  "PvpVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/pvp-vignette.png?v=5",
   "PvpGraceRearmSeconds": 300.0,
   "PvpVignetteHoldSeconds": 2.0,
-  "PvpSafeVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=2",
+  "PvpSafeVignetteUrl": "https://raw.githubusercontent.com/yuval3005/last-circle-map/fix/pvp-marker-scale-fire-ring/ui/safe-vignette.png?v=3",
   "PvpVignetteFadeSeconds": 1.2,
   "PvpSafeVignetteStrength": 0.5,
   "PvpVignetteNightScale": 0.5
