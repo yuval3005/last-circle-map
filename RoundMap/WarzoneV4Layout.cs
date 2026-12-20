@@ -31,7 +31,18 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         (63296637u, 35f, -0.01f),   // desert_military_base_d
         (2302355126u, 40f, 0f)      // apartment_complex_b_small — living quarters
     };
-    private const uint SpotlightPrefab = 2203649450u; // plight.spotlight.on.warm (always-on content light)
+    private const uint SpotlightPrefab = 2505683696u; // searchlight_static (always-on search light aimed at the tower)
+    private const uint StreetlightPrefab = 263877350u; // plight.streetlight.on
+    private static readonly uint[] TreePrefabs =
+    {
+        3710946948u, // american_beech_a
+        2444113328u, // american_beech_b
+        2239665695u, // birch_large_temp
+        24718419u,   // birch_medium_temp
+        944296745u   // birch_small_temp
+    };
+    private const int TreeCount = 110;
+    private const int StreetlightCount = 12;
     private static readonly (uint Id, float Clearance)[] CabinTypes =
     {
         (3493941804u, 6f), (3406993485u, 6f), (2406720825u, 7f),
@@ -69,6 +80,8 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         BuildCrates();
         BuildCover();
         BuildBushes();
+        BuildTrees();
+        BuildStreetlights();
         BuildPlazaDefence();
         Validate();
     }
@@ -321,12 +334,44 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         return false;
     }
 
+    private void BuildTrees()
+    {
+        var random = new Random(60601);
+        int placed = 0, guard = 0;
+        while (placed < TreeCount && guard++ < 400000)
+        {
+            int sector = random.Next(6);
+            double angle = (30 + 60 * sector) * Math.PI / 180 + (random.NextDouble() - 0.5) * 0.9;
+            double radius = 70 + random.NextDouble() * 155;
+            float x = (float)(radius * Math.Cos(angle));
+            float z = (float)(radius * Math.Sin(angle));
+            if (!CanPlaceProp(x, z, 3f))
+                continue;
+            Props.Add(new TownPrefab(TreePrefabs[placed % TreePrefabs.Length], "Tree", x, z, RandYaw(x, z), 3f));
+            placed++;
+        }
+        if (placed != TreeCount)
+            throw new InvalidOperationException($"Could not place {TreeCount} V4 trees (got {placed}).");
+    }
+
+    private void BuildStreetlights()
+    {
+        for (int i = 0; i < StreetlightCount; i++)
+        {
+            double a = (15 + 30 * i) * Math.PI / 180; // between the six sector radii
+            float r = 64.5f; // just outside the ring street edge
+            float x = (float)(r * Math.Cos(a)), z = (float)(r * Math.Sin(a));
+            Props.Add(new TownPrefab(StreetlightPrefab, "Streetlight", x, z, (float)(a * 180.0 / Math.PI) + 180f, 1.5f));
+        }
+    }
+
     public void Validate()
     {
         if (Buildings.Count != 24 || Crates.Count != 48 || CrateRotations.Count != 48 || CrateBuildingIds.Count != 48)
             throw new InvalidOperationException("V4 layout count mismatch.");
         if (Props.Count(prop => prop.Category == "Decor") != 300 || Props.Count(prop => prop.Category == "Bush") != 450 ||
-            Props.Count(prop => prop.Category == "Spotlight") != 6 || Props.Count(prop => prop.Category == "PlazaClutter") != 80)
+            Props.Count(prop => prop.Category == "Spotlight") != 6 || Props.Count(prop => prop.Category == "PlazaClutter") != 80 ||
+            Props.Count(prop => prop.Category == "Tree") != TreeCount || Props.Count(prop => prop.Category == "Streetlight") != StreetlightCount)
             throw new InvalidOperationException("V4 cover or bush count mismatch.");
         foreach (var building in Buildings)
         {
@@ -436,9 +481,10 @@ internal sealed class WarzoneV4Layout : IArenaLayout
         {
             case 3965959566: // desert_military_base_a
             case 2778438472: // desert_military_base_b
-            case 2940558852: // desert_military_base_c
             case 63296637:   // desert_military_base_d
                 return GroundRing(28f, 0.01f);
+            case 2940558852: // desert_military_base_c: r28 angle 150 hits conc_pile (ringscan) -> r27
+                return GroundRing(27f, 0.01f);
             case 182769745: // satellite_dish: ground ring inside the plot (local y cancels building.YOffset)
                 return GroundRing(18f, 0.01f);
             case 3903103539: // sphere_tank
