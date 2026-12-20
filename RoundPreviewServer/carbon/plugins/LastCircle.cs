@@ -24,6 +24,8 @@ namespace Oxide.Plugins
         private bool _winnerDeclared;
         private bool _firstBloodAnnounced;
         private readonly Dictionary<ulong, int> _killStreaks = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, int> _multiKills = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, DateTime> _lastKillAt = new Dictionary<ulong, DateTime>();
         private readonly Dictionary<ulong, bool> _tcInsideState = new Dictionary<ulong, bool>();
         private int _tcSwallowedCount;
         private MatchData _matchData;
@@ -339,6 +341,8 @@ namespace Oxide.Plugins
             _firstEnterAnnounced = false;
             _eliminatedTeams.Clear();
             _killStreaks.Clear();
+            _multiKills.Clear();
+            _lastKillAt.Clear();
             _tcInsideState.Clear();
             _tcSwallowedCount = 0;
             _spawnProtection.Clear();
@@ -599,6 +603,21 @@ namespace Oxide.Plugins
         private void OnLastCircleAnnounce(string text)
         {
             Announce(text);
+        }
+
+        private static string MultiKillTitle(int count)
+        {
+            switch (count)
+            {
+                case 2: return "DOUBLE KILL!";
+                case 3: return "TRIPLE KILL!";
+                case 4: return "MULTI KILL!";
+                case 5: return "MEGA KILL!";
+                case 6: return "ULTRA KILL!";
+                case 7: return "MONSTER KILL!";
+                case 8: return "LUDICROUS KILL!";
+                default: return "HOLY SHIT!";
+            }
         }
 
         private void CheckEliminations()
@@ -1271,6 +1290,20 @@ namespace Oxide.Plugins
                 }
                 if (streak == 3 || streak == 5 || streak == 10)
                     Announce($"{streak}-KILL STREAK — {killer.displayName}", "#ffbd59", "assets/bundled/prefabs/fx/kill_notify.prefab");
+
+                var killNow = DateTime.UtcNow;
+                DateTime previousKill;
+                var multi = 1;
+                if (_lastKillAt.TryGetValue(killer.userID, out previousKill) && (killNow - previousKill).TotalSeconds <= 4.0)
+                {
+                    int previousMulti;
+                    _multiKills.TryGetValue(killer.userID, out previousMulti);
+                    multi = previousMulti + 1;
+                }
+                _lastKillAt[killer.userID] = killNow;
+                _multiKills[killer.userID] = multi;
+                if (multi >= 2)
+                    Announce(MultiKillTitle(multi), "#ff5a3c", "assets/bundled/prefabs/fx/kill_notify.prefab");
             }
             var team = GetTeam(player);
             if (team.RespawnsDisabled)
