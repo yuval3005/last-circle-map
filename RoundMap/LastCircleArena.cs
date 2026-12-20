@@ -1055,6 +1055,21 @@ namespace Oxide.Plugins
             AddItem(inventory, "heavy.plate.pants", 1);
             AddItem(inventory, "syringe.medical", 2);
             AddItem(inventory, "apple", 1);
+            // Load the minigun itself: 1000 rounds in the gun (the loose 1000 stack is reserve).
+            foreach (var gunItem in inventory.itemList)
+            {
+                if (gunItem == null || gunItem.info.shortname != "minigun") continue;
+                var projectile = gunItem.GetHeldEntity() as BaseProjectile;
+                if (projectile == null) { PrintError("Armada minigun has no held entity - magazine not set."); break; }
+                var mag = projectile.primaryMagazine;
+                Puts($"Armada minigun before: cap={mag.capacity} contents={mag.contents} ammo={(mag.ammoType != null ? mag.ammoType.shortname : "null")}");
+                if (mag.ammoType == null) mag.ammoType = ItemManager.FindItemDefinition("ammo.rifle");
+                mag.capacity = 1000;
+                projectile.SetAmmoCount(1000);
+                projectile.SendNetworkUpdate();
+                Puts($"Armada minigun after: cap={mag.capacity} contents={mag.contents} ammo={(mag.ammoType != null ? mag.ammoType.shortname : "null")}");
+                break;
+            }
             _tower.Add(crate);
             _towerBlocks.Add(crate);
             _armadaCrate = crate;
