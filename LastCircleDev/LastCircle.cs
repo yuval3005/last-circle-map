@@ -74,9 +74,9 @@ namespace Oxide.Plugins
             public float PvpVignetteHoldSeconds = 2f;
             public float PvpVignetteFadeSeconds = 0.75f;
             public float PvpSafeVignetteStrength = 1f;
-            public float PvpVignetteNightScale = 0.5f;
-            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/20ffd803ee6f96da3a6fc5f838e3d7d4ecf14d02/ui/pvp-vignette.png";
-            public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/20ffd803ee6f96da3a6fc5f838e3d7d4ecf14d02/ui/safe-vignette.png";
+            public float PvpVignetteNightScale = 0.4f;
+            public string PvpVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/807229fd421aa3c04cc43a756f1c6a2dbf29f7d0/ui/pvp-vignette.png";
+            public string PvpSafeVignetteUrl = "https://raw.githubusercontent.com/yuval3005/last-circle-map/807229fd421aa3c04cc43a756f1c6a2dbf29f7d0/ui/safe-vignette.png";
             public bool ZoneSphereEnabled = false;
             public string ZoneSpherePrefab = "assets/bundled/prefabs/modding/events/twitch/br_sphere_red.prefab";
         }
