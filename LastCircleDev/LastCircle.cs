@@ -25,8 +25,13 @@ namespace Oxide.Plugins
         private MatchData _matchData;
         private HudPreferences _hudPreferences;
         private MapMarkerGenericRadius _zoneMarker;
+        private Timer _fireRingTimer;
         private const string HudName = "LastCircle.Hud";
         private const string HudDataName = "LastCircleHudPreferences";
+        // MapMarkerGenericRadius.radius is world-size relative, not metres: the client scales
+        // it with the world. A 150 m grid square is ~0.34 marker units on a 6000 m world,
+        // i.e. one unit is about 0.036742 * World.Size metres.
+        private const float MarkerUnitMetresPerWorldMetre = 0.036742f;
 
         private class TeamState
         {
@@ -46,6 +51,11 @@ namespace Oxide.Plugins
             public float SpawnBandWidthFraction = 0.06f;
             public float SpawnProtectionSeconds = 20f;
             public float PhaseUpdateSeconds = 10f;
+            public bool FireRingEnabled = true;
+            public float FireRingSpacingMetres = 40f;
+            public int FireRingMaxPoints = 220;
+            public float FireRingIntervalSeconds = 5f;
+            public string FireRingEffect = "assets/bundled/prefabs/fx/fire/fire_v2.prefab";
         }
 
         private class MatchData
@@ -95,6 +105,11 @@ namespace Oxide.Plugins
             }
 
             _phaseTimer = timer.Every(_config.PhaseUpdateSeconds, UpdatePhase);
+            if (_config.FireRingEnabled)
+            {
+                _fireRingTimer = timer.Every(Mathf.Max(1f, _config.FireRingIntervalSeconds), UpdateFireRing);
+                Puts($"PvP fire ring enabled: {_config.FireRingSpacingMetres:0} m spacing, up to {_config.FireRingMaxPoints} points every {_config.FireRingIntervalSeconds:0.#} s.");
+            }
             UpdatePhase();
             RefreshTeams();
             foreach (var player in BasePlayer.activePlayerList)
@@ -105,6 +120,8 @@ namespace Oxide.Plugins
         {
             if (_phaseTimer != null)
                 _phaseTimer.Destroy();
+            if (_fireRingTimer != null)
+                _fireRingTimer.Destroy();
             if (_zoneMarker != null && !_zoneMarker.IsDestroyed)
                 _zoneMarker.Kill();
             foreach (var player in BasePlayer.activePlayerList)
@@ -135,6 +152,10 @@ namespace Oxide.Plugins
                 throw new InvalidOperationException("Spawn band gap cannot be negative and its width must be positive.");
             if (_config.SpawnProtectionSeconds < 0f || _config.PhaseUpdateSeconds <= 0f)
                 throw new InvalidOperationException("Spawn protection cannot be negative and phase update interval must be positive.");
+            if (_config.FireRingEnabled &&
+                (_config.FireRingSpacingMetres <= 0f || _config.FireRingMaxPoints < 8 || _config.FireRingIntervalSeconds <= 0f ||
+                 string.IsNullOrWhiteSpace(_config.FireRingEffect)))
+                throw new InvalidOperationException("Fire ring spacing and interval must be positive, its maximum point count must be at least 8 and it needs an effect prefab path.");
         }
 
         private void SaveMatchData()
@@ -330,11 +351,43 @@ namespace Oxide.Plugins
                 _zoneMarker.alpha = 0.3f;
                 _zoneMarker.color1 = new Color(0.9f, 0.12f, 0.08f);
                 _zoneMarker.color2 = new Color(1f, 0.3f, 0.15f);
-                _zoneMarker.radius = phase.Radius / 145f;
+                _zoneMarker.radius = MarkerRadiusUnits(phase.Radius);
                 _zoneMarker.Spawn();
             }
-            _zoneMarker.radius = phase.Radius / 145f;
+            _zoneMarker.radius = MarkerRadiusUnits(phase.Radius);
             _zoneMarker.SendUpdate();
+        }
+
+        private static float MarkerRadiusUnits(float metres)
+        {
+            // One marker unit is ~0.036742 * World.Size metres, so the conversion has to use the
+            // live world size. The old flat "/ 145" only fitted the 4250 m maps and made the red
+            // circle run ~1.4x ahead of the real PvP radius on the 6000 m worlds.
+            return metres / (MarkerUnitMetresPerWorldMetre * World.Size);
+        }
+
+        private void UpdateFireRing()
+        {
+            if (!_config.FireRingEnabled)
+                return;
+            var phase = GetPhase();
+            var radius = phase.Radius;
+            if (radius <= 1f)
+                return;
+            var count = Mathf.Clamp(Mathf.CeilToInt(2f * Mathf.PI * radius / _config.FireRingSpacingMetres), 8, _config.FireRingMaxPoints);
+            var step = 2f * Mathf.PI / count;
+            for (var i = 0; i < count; i++)
+            {
+                var angle = i * step;
+                var point = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                if (Mathf.Abs(point.x) > World.Size * 0.5f || Mathf.Abs(point.z) > World.Size * 0.5f)
+                    continue;
+                var terrainHeight = TerrainMeta.HeightMap.GetHeight(point);
+                if (terrainHeight <= TerrainMeta.WaterMap.GetHeight(point) + 0.5f)
+                    continue;
+                point.y = terrainHeight + 0.2f;
+                Effect.server.Run(_config.FireRingEffect, point, Vector3.up);
+            }
         }
 
         private void ShowHud(BasePlayer player, Phase phase)

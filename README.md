@@ -52,6 +52,7 @@ Keep the router's game-port forward closed until access is tested with both an i
 - The outer respawn band tracks the expanding PvP circle when suitable dry terrain exists.
 - Building/damage outside the circle is protected by the mode; inside it, normal PvP/raiding applies.
 - Day-end radii are 25%, 50%, 75%, and 100% of the mode's map-covering radius.
+- A ring of fire on the ground marks the live PvP boundary and expands with it (toggle/tune with the `FireRing*` settings in the plugin config; `FireRingEffect` selects the fire effect prefab).
 - Designate a main TC by looking at an authorized cupboard and using `/lastcircle tc`.
 - Before the final phase, teams have up to three voluntary main-TC changes; replacing a destroyed TC does not consume one.
 - Final-phase main-TC changes are locked. Teams without a main TC, or whose main TC is destroyed, lose respawns; their remaining living members can still fight.
