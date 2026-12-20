@@ -1321,12 +1321,17 @@ namespace Oxide.Plugins
         {
             if (player == null || player.IsNpc)
                 return;
+            Dbg($"OnPlayerConnected hook: {player.displayName} connected={player.IsConnected} dead={player.IsDead()}");
             PreloadVignette(player);
             timer.Once(3f, () =>
             {
                 if (player == null || !player.IsConnected || player.IsDead())
+                {
+                    Dbg($"OnPlayerConnected 3s timer skipped: connected={(player != null && player.IsConnected)} dead={(player != null && player.IsDead())}");
                     return;
-                PlaceAtOpening(player);
+                }
+                var placed = PlaceAtOpening(player);
+                Dbg($"OnPlayerConnected 3s timer: PlaceAtOpening={placed} pos=({player.transform.position.x:0},{player.transform.position.z:0})");
                 ShowHud(player, GetPhase());
             });
         }

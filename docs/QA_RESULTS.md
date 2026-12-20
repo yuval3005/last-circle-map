@@ -32,8 +32,8 @@ Status legend: **PASS** = observed on both sides · **PARTIAL** = some assertion
 | ID | Goal | Status | Server evidence | Client evidence |
 | --- | --- | --- | --- | --- |
 | B1 | Client connects with `client.connect 192.168.50.113:28035` | PASS | Server accepted; player in `activePlayerList` in dump (`player Snipe id=76561198039370795` 07:38:46) | F1 console log: `> client.connect 192.168.50.113:28035`, `Connecting: 192.168.50.113:28035 (Raknet)`, `Loading custom map from …warzone-v4.map`, `Destroyed 1496 map networkables` |
-| B2 | Spawn lands in protected band, band message + 20 s protection | NOT RUN | — | First dump (07:38:46) already had `prot=0` (taken 1 min after spawn) |
-| B3 | Spawn protection blocks damage / counts down | NOT RUN | — | — |
+| B2 | Spawn lands in protected band, band message + 20 s protection | PASS | After reset+reload: `OnPlayerConnected 3s timer: PlaceAtOpening=True pos=(91,206)` 21:05:33; dump 21:05:52: `pos=(91,206) dist=226 prot=1` (band 222–249 at radius 219) | 14-spawn-band.jpg: HUD `OUTSIDE PVP ZONE`, HUD `PvP zone: 223m`; player placed at band rim |
+| B3 | Spawn protection blocks damage / counts down | PARTIAL | Dump 21:05:52 `prot=1` (placed 21:05:33, 20 s timer running to 21:05:53) | — (damage block not tested: no attacker) |
 | B4 | First spawn on solid ground | PASS | — | Woke into world on terrain at (−432,−114) (01-first-join.jpg) |
 
 ## C. PvP zone feedback
@@ -124,7 +124,8 @@ I1–I6: **NOT RUN**.
   (`inside/active/graceLeft/hasGrace/outsideFor/prot/streak/multi/red/teal`), team lines.
 - `lastcircle.test skip | announce <text> | airdrop | tp <id|name> <x> <z> | kill <killer> <victim> | after <seconds> <sub…>` (delayed subcommand, for timed sequences)
 - `/lastcircle status | hud | tc | debug`
-- `DebugLogEnabled` → `[debug]` lines for grace start / PvP active / left zone / re-arm / banner shown.
+- `DebugLogEnabled` → `[debug]` lines for grace start / PvP active / left zone / re-arm / banner shown /
+  OnPlayerConnected hook + 3 s timer result (PlaceAtOpening / pos).
 - `BannerSeconds` config (default 3.2).
 
 ## Not covered this pass (needs a second player or a building session)
