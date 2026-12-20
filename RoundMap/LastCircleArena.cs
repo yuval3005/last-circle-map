@@ -25,9 +25,9 @@ namespace Oxide.Plugins
         private const string SmallSpicebush = "Assets/bundled/Prefabs/autospawn/resource/v3_bushes_temp/bush_spicebush_a.prefab";
         private const int ShelterCount = 20;
         private const string TowerDoor = "assets/prefabs/building/door.hinged/door.hinged.toptier.prefab"; // armoured door
-        private const string WindowBars = "assets/prefabs/building/wall.window.bars/wall.window.bars.toptier.prefab";
+        private const string WindowBars = "assets/prefabs/building/wall.window.bars/wall.window.bars.metal.prefab"; // metal bars are shoot-through
         private const string TowerLight = "assets/bundled/prefabs/static/lantern_on.static.prefab"; // always-lit static lantern
-        private const string TowerDoorFrame = "assets/prefabs/building core/wall.frame/wall.frame.prefab";
+        private const string TowerDoorFrame = "assets/prefabs/building core/wall.doorway/wall.doorway.prefab"; // single-door doorway (has doorway-female sockets)
         private const string TowerStairs = "assets/prefabs/building core/stairs.l/block.stair.lshape.prefab";
         private static readonly float[] CrateRadii = { 20f, 40f, 80f, 100f, 120f, 145f };
         private static readonly Vector3[] CratePositions = CreateCratePositions();
@@ -732,7 +732,11 @@ namespace Oxide.Plugins
 
             // One static (always-lit) lantern per storey so the tower interior is not pitch dark.
             for (var level = 0; level < 15; level++)
-                SpawnTowerLight(new Vector3(0f, y0 + level * 3f + 0.1f, 3f)); // cell (0,3): never a stair shaft
+            {
+                var ly = y0 + level * 3f + 0.1f;
+                SpawnTowerLight(new Vector3(0f, ly, 3f));  // cell (0,3) - never a stair shaft
+                SpawnTowerLight(new Vector3(0f, ly, -3f)); // cell (0,-3)
+            }
 
             SpawnArmadaCache(new Vector3(0f, y0 + 42.2f, 0f));
             Puts($"Centre tower built: {_tower.Count} pieces.");

@@ -453,6 +453,20 @@ namespace Oxide.Plugins
                 arg.ReplyWith($"Teleported {player.displayName} to ({x:0},{z:0}).");
                 return;
             }
+            if (sub == "tp3")
+            {
+                if (parts.Length != 5) { arg.ReplyWith("Usage: lastcircle.test tp3 <id|name> <x> <y> <z>"); return; }
+                var player3 = FindOnlinePlayer(parts[1]);
+                float x3, y3, z3;
+                if (player3 == null || !float.TryParse(parts[2], out x3) || !float.TryParse(parts[3], out y3) || !float.TryParse(parts[4], out z3))
+                {
+                    arg.ReplyWith("Player not found or coordinates invalid.");
+                    return;
+                }
+                player3.Teleport(new Vector3(x3, y3, z3));
+                arg.ReplyWith($"Teleported {player3.displayName} to ({x3:0},{y3:0},{z3:0}).");
+                return;
+            }
             if (sub == "kill")
             {
                 if (parts.Length != 3) { arg.ReplyWith("Usage: lastcircle.test kill <killerId> <victimId>"); return; }
