@@ -154,8 +154,8 @@ be before it happens, and you can decide to go or not.
 needs for TC protection — the cross-flow that pushes an outside basebuilder to trade with the
 people who go into the circle.
 
-**The tower.** Centre, 13 × 13 m, 15 storeys, armoured. Three armoured doors (ground, floor 6,
-floor 11) at 3× normal HP; ladders between them; the top floor's windows are barred (shoot-
+**The tower.** Centre, 9 × 9 m footprint, 15 storeys (3 m per level), armoured. Three armoured doors (ground, floor 6,
+floor 11) at 3× normal HP; stair shafts link the levels; the top floor's windows are barred (shoot-
 through, ladder-proof). On the top floor: **the Armada cache**, one per session — a minigun with
 1000 rounds plus 1000 spare, a heavy plate set, 2 syringes — plus workbenches. On the roof, four
 indestructible SAM sites (6000 rockets each) that target any aircraft. Taking the tower is the
