@@ -41,7 +41,7 @@ a living player and a main Tool Cupboard wins.
 |---|---|---|
 | Day length | 60 min | `DayDurationMinutes` |
 | Night length | 30 min | `NightDurationMinutes`, growth ×0.5 |
-| Day-end radii | 1000 / 1700 / 2300 / 3120 m | = fractions 0.32, 0.54, 0.74, 1.0 of 3120 |
+| Day-end radii | 1000 / 1700 / 2300 / 3120 m | = fractions 0.32051282, 0.54487179, 0.73717949, 1.0 of 3120 |
 | Opening radius | 200 m | `InitialRadiusFraction` 0.064 |
 | Phase tick | 10 s | banner warns 30 s before a day ends |
 | PvP grace | 10 s | `PvpGraceSeconds`; re-arm after 300 s fully outside |
